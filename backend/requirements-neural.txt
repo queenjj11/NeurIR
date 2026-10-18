@@ -1,0 +1,6 @@
+# OPTIONAL NEURAL DEPENDENCIES — DO NOT INSTALL ON PYTHON 3.15.
+# SentenceTransformers requires PyTorch/Transformers wheels compatible with your Python version.
+# On Python 3.15, this stack may not have compatible Windows wheels yet.
+# The base NeurIR app and Neural Ranking Lab work without this file; neural scores will
+# be marked unavailable instead of being fabricated or shown as zero.
+# For a supported environment, see README.md before enabling these optional models.

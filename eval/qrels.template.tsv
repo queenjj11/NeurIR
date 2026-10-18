@@ -1,0 +1,2 @@
+# qid<TAB>docid<TAB>relevance; use 0=not relevant, 1=partially relevant, 2=highly relevant
+# Replace these comments with human judgments. Use IDs exactly as returned by NeurIR (e.g. arxiv:..., pmc:...).
