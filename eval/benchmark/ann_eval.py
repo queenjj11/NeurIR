@@ -78,6 +78,9 @@ def _index_bytes(idx) -> int:
     return idx.memory_bytes()
 
 
+BUILD_THREADS = os.cpu_count() or 1
+
+
 def synthetic_sweep(sizes, dim=384, n_queries=200):
     rng = np.random.default_rng(SEED)
     rows = []
@@ -88,8 +91,9 @@ def synthetic_sweep(sizes, dim=384, n_queries=200):
         qs /= np.linalg.norm(qs, axis=1, keepdims=True)
         ids = [str(i) for i in range(n)]
         t = time.perf_counter()
-        idx = HnswIndex.build(mat, ids, model_id="synthetic")
+        idx = HnswIndex.build(mat, ids, model_id="synthetic", threads=BUILD_THREADS)
         build = time.perf_counter() - t
+        idx.index.set_num_threads(1)  # searches are measured single-threaded, as served
         e_ms, a_ms, ov = [], [], []
         for q in qs:
             t = time.perf_counter(); e = exact_search(mat, q, 10); e_ms.append((time.perf_counter() - t) * 1000)
@@ -114,7 +118,7 @@ def main():
     from importlib.metadata import version
     res = {"index": "hnswlib HNSW (M=32, efConstruction=200, efSearch=max(128,k), seed 42), inner product, 1 search thread",
            "hnswlib": version("hnswlib"), "dense_model": st.as_dict(), "environment": versions(), "seed": SEED,
-           "threads": int(os.getenv("NEURIR_TORCH_THREADS", "4")), "real": {}}
+           "threads": int(os.getenv("NEURIR_TORCH_THREADS", "4")), "sweep_build_threads": BUILD_THREADS, "real": {}}
     for ds, split in (("scifact", "train"), ("nfcorpus", "dev")):
         res["real"][f"{ds}/{split}"] = real_corpus(ds, split, enc, cache)
         print(ds, json.dumps(res["real"][f"{ds}/{split}"]), flush=True)
@@ -129,7 +133,7 @@ def main():
         L.append(f"| {k} | {r['documents']} | {r['overlap@10']:.4f} | {r['overlap@100']:.4f} | {r['exact']['ndcg@10']:.4f} / {r['hnsw']['ndcg@10']:.4f} | "
                  f"{r['exact']['recall@100']:.4f} / {r['hnsw']['recall@100']:.4f} | {r['exact']['search_ms_p50']} / {r['hnsw']['search_ms_p50']} | "
                  f"{r['hnsw_build_s']} | {r['memory_bytes']['exact_matrix'] / 2**20:.1f} MB / {r['memory_bytes']['hnsw_index_serialized'] / 2**20:.1f} MB |")
-    L += ["", "## Size sweep (SYNTHETIC random unit vectors, 384-d; latency/memory only)", "",
+    L += ["", f"## Size sweep (SYNTHETIC random unit vectors, 384-d; latency/memory only; built with {BUILD_THREADS} threads, searched with 1)", "",
           "| Docs | Build s | Exact p50 / p95 ms | HNSW p50 / p95 ms | Overlap@10 (random data) | Matrix MB | HNSW MB |", "|---|---|---|---|---|---|---|"]
     for r in res["synthetic_sweep"]:
         L.append(f"| {r['documents']:,} | {r['hnsw_build_s']} | {r['exact_ms_p50']} / {r['exact_ms_p95']} | {r['hnsw_ms_p50']} / {r['hnsw_ms_p95']} | "
