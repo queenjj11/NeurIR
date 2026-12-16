@@ -1,0 +1,16 @@
+{
+ "frozen": "2026-12-16T23:40 IST, before any Phase 3.1 test-set run",
+ "selection_data": ["BEIR SciFact train (809 queries)", "BEIR NFCorpus dev (324 queries)"],
+ "objective": "mean nDCG@10 over the two validation splits; adoption needs a gain that is not negative on either split",
+ "evidence": "eval/results/phase3_1-validation.md",
+ "decisions": {
+  "adaptive_rerank_default": {"value": false, "why": "Every 'replace' configuration (MiniLM-L6/L12, 256/512 tokens, title-only, depth 10-100) lowered SciFact nDCG@10 (p<0.01); per-intent breakdown showed no category with a reliable gain."},
+  "best_rerank_configuration": {"value": {"model": "cross-encoder/ms-marco-MiniLM-L-12-v2", "method": "interp", "alpha": 0.25, "depth": 50},
+                                 "why": "Highest validation mean (0.5501 vs control 0.5456); gain not significant on either split (p=0.16, 0.19), so it is benchmarked but not enabled by default."},
+  "fusion": {"value": "rrf k=60 stays default; min-max CombSUM benchmarked as hybrid_combsum",
+             "why": "CombSUM: SciFact +0.0178 (p<0.001), NFCorpus +0.0035 (p=0.26). Validated only for two lists (sparse+dense); adaptive's graph/identifier/title lists were not validated with it."},
+  "rrf_k": {"value": 60, "why": "k=10/20 gave +0.004-0.005 mean, significant on SciFact only; smaller than CombSUM's gain, so not adopted separately."},
+  "bm25f": {"value": "unchanged (title 2, k1 1.2, b 0.75)", "why": "Best variant (title 3) +0.0016 mean: noise."},
+  "candidate_pool": {"value": 100, "why": "20-1000 all within ±0.001 mean."}
+ }
+}
