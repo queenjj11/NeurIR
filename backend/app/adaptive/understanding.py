@@ -23,6 +23,7 @@ Intent = Literal["known_item", "definition", "methodology", "comparative", "data
                  "author", "recent", "citation", "exploratory"]
 EntityKind = Literal["doi", "arxiv", "pmid", "quoted_phrase", "acronym", "methodology", "dataset",
                      "author", "institution", "year"]
+UNDERSTANDING_VERSION = "neurir-understanding:v2"  # v2 (Phase 3.1): author, recency, year and intent precision fixes
 RECENT_WINDOW_YEARS = 3  # "recent" = the reference year and the two before it
 
 
@@ -71,8 +72,16 @@ _ARXIV_OLD = re.compile(r"\barxiv:\s*([a-z\-]+(?:\.[A-Z]{2})?/\d{7})\b", re.I)
 _PMID = re.compile(r"\bpmid:?\s*(\d{1,9})\b", re.I)
 _QUOTED = re.compile(r"[\"“”]([^\"“”]{3,200})[\"“”]")
 _NAME = r"(?:[A-Z][a-zA-Z'’\-]+|[A-Z]\.)(?:\s+(?:[A-Z][a-zA-Z'’\-]+|[A-Z]\.|van|von|de|der|da|di|le|la)){0,3}"
+# A person's name without a request cue: 2–4 tokens, each an initial or a Capitalised word (no all-caps,
+# digits or lower-case hyphen parts, which are gene, protein or chemical names), followed by the end of
+# the query, punctuation or a function word, never by a lower-case noun ("by West Nile virus").
+_NAME_TOKEN = r"[A-Z][a-z]+(?:[A-Z][a-z]+|['’][A-Z][a-z]+|-[A-Z][a-z]+)?"  # Hinton, LeCun, O'Brien, Smith-Jones
+_PERSON = (rf"(?:[A-Z]\.\s?)*(?:{_NAME_TOKEN}|[A-Z]\.)(?:\s+(?:van|von|de|der|da|di|le|la))?"
+           rf"(?:\s+(?:[A-Z]\.|{_NAME_TOKEN})){{1,3}}")
+_AFTER_NAME = r"(?=\s*$|\s*[,.;:?!)]|\s+(?:on|in|about|from|at|and|for|since|published|with|during|between|before|after|et)\b)"
 _AUTHOR_PATTERNS = [
-    ("author:by", re.compile(rf"\b(?:papers?|work|research|articles?|studies|publications?)?\s*(?:written |authored |published )?by\s+({_NAME})")),
+    ("author:by", re.compile(rf"\b(?:(?:papers?|work|research|articles?|studies|publications?)\s+(?:written\s+|authored\s+|published\s+)?|written\s+|authored\s+)by\s+({_NAME}){_AFTER_NAME}")),
+    ("author:by_name", re.compile(rf"\bby\s+({_PERSON}){_AFTER_NAME}")),
     ("author:field", re.compile(r"\bauthor\s*[:=]\s*([^,;]+)", re.I)),
     ("author:et_al", re.compile(rf"\b({_NAME})\s+et\s+al\b")),
     ("author:possessive", re.compile(rf"\b({_NAME})['’]s\s+(?:papers?|work|research|publications?|lab|group)\b")),
@@ -91,12 +100,17 @@ _TEMPORAL = [
     ("temporal:in", re.compile(rf"\b(?:in|during|published in)\s+{_YEAR}\b", re.I), "in"),
     ("temporal:last_n", re.compile(r"\b(?:(?:in|over|during)\s+the\s+)?(?:last|past|previous)\s+(\d{1,2}|two|three|four|five|ten)\s+years?\b", re.I), "last_n"),
 ]
-_RECENT = re.compile(r"\b(recent|recently|latest|newest|new|current|state[- ]of[- ]the[- ]art|sota|emerging|this year|nowadays|up[- ]to[- ]date)\b", re.I)
+# Bare "new", "current" and "emerging" are ordinary words in scientific statements ("new mutations",
+# "current users"), so only unambiguous recency words count.
+_RECENT = re.compile(r"\b(recent|recently|latest|newest|state[- ]of[- ]the[- ]art|sota|this year|nowadays|up[- ]to[- ]date)\b", re.I)
+# A bare year inside a long statement ("… required in 2001") describes the finding, not the publication date.
+_PUB_CUE = re.compile(r"\b(?:papers?|articles?|studies|publications?|published|literature|research|work|reviews?)\b", re.I)
+LONG_STATEMENT_TOKENS = 12
 _NUMBER_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "ten": 10}
 
 _DEFINITION = re.compile(r"^\s*(?:what\s+(?:is|are|does)|what's|define|definition\s+of|meaning\s+of|explain|"
                          r"introduction\s+to|overview\s+of|tutorial\s+on|basics\s+of)\b", re.I)
-_METHOD_Q = re.compile(r"\b(?:how\s+(?:to|do|does|can|is|are)|methods?\s+(?:for|to|of)|approach(?:es)?\s+(?:for|to)|"
+_METHOD_Q = re.compile(r"\b(?:how\s+to|how\s+can\s+(?:i|we|one|you)|methods?\s+(?:for|to|of)|approach(?:es)?\s+(?:for|to)|"
                        r"techniques?\s+(?:for|to)|algorithms?\s+(?:for|to)|ways?\s+to|protocols?\s+for|pipeline\s+for)\b", re.I)
 _DATASET_Q = re.compile(r"\b(?:datasets?|benchmarks?|corpus|corpora|databases?|data\s+sets?|cohorts?)\b", re.I)
 _COMPARE = re.compile(r"\b(?:vs\.?|versus|compared\s+(?:to|with)|comparison\s+(?:of|between)|compare|comparing|"
@@ -193,6 +207,8 @@ def interpret(query: str, *, reference_year: Optional[int] = None) -> QueryInter
 
     # Quoted phrases --------------------------------------------------------------
     quoted = [m.group(1).strip() for m in _QUOTED.finditer(text)]
+    # Author, date and institution cues are looked for outside quoted phrases: a quoted title is a known item.
+    scan = lambda: _QUOTED.sub(" ", residue)
     for q in quoted:
         entities.append(Entity(text=q, kind="quoted_phrase"))
     if quoted:
@@ -200,10 +216,14 @@ def interpret(query: str, *, reference_year: Optional[int] = None) -> QueryInter
 
     # Temporal ------------------------------------------------------------------
     temporal: Optional[TemporalConstraint] = None
+    long_statement = len(re.findall(r"\w+", text)) > LONG_STATEMENT_TOKENS and not _PUB_CUE.search(text)
     for name, pattern, kind in _TEMPORAL:
-        m = pattern.search(residue)
+        m = pattern.search(scan())
         if not m:
             continue
+        if long_statement and kind in ("in", "since", "before") and "publish" not in fold(m.group(0)):
+            ambiguity.append("year_in_statement_not_used_as_filter")
+            break
         if kind == "range":
             a, b = sorted((int(m.group(1)), int(m.group(2))))
             temporal = TemporalConstraint(year_from=a, year_to=b, expression=m.group(0))
@@ -226,7 +246,7 @@ def interpret(query: str, *, reference_year: Optional[int] = None) -> QueryInter
         residue = residue.replace(m.group(0), " ")
         entities.append(Entity(text=m.group(0), kind="year"))
         break
-    recent = _RECENT.search(residue)
+    recent = _RECENT.search(scan())
     if recent:
         rules.append("temporal:recent_word")
         if temporal is None:
@@ -241,7 +261,7 @@ def interpret(query: str, *, reference_year: Optional[int] = None) -> QueryInter
     # Authors and institutions ------------------------------------------------------
     authors: list[str] = []
     for name, pattern in _AUTHOR_PATTERNS:
-        for m in pattern.finditer(residue):
+        for m in pattern.finditer(scan()):
             candidate = _clean_space(m.group(1)).strip(" .,")
             if candidate and fold(candidate) not in STOPWORDS and candidate not in authors \
                     and not re.search(_INST_WORDS, candidate):
@@ -251,7 +271,7 @@ def interpret(query: str, *, reference_year: Optional[int] = None) -> QueryInter
                 residue = residue.replace(m.group(0), " ")
     institutions: list[str] = []
     for pattern in _INSTITUTION_PATTERNS:
-        for m in pattern.finditer(residue):
+        for m in pattern.finditer(scan()):
             inst = _clean_space(m.group(1))
             if inst not in institutions and len(inst) > 2:
                 institutions.append(inst)

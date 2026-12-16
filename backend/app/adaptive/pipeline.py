@@ -9,12 +9,15 @@ the same engine, so the benchmark measures the code that serves users.
 """
 from __future__ import annotations
 
+import os
+import re
 import sqlite3
 import time
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from .ann import HnswIndex, ann_available
 from .dense import DenseIndex, EmbeddingCache, Encoder, EncoderStatus, embed_documents
 from .documents import Document
 from .expansion import ExpandedQuery, ExpansionConfig, expand
@@ -23,9 +26,10 @@ from .graph_signals import GraphSignalProvider
 from .rerank import CrossEncoderReranker, RerankerStatus
 from .router import Strategy, select_strategy
 from .sparse import BM25FIndex, DEFAULT_FIELD_WEIGHTS
-from .text import analyze, content_words
+from .text import analyze, content_words, fold
 from .understanding import QueryInterpretation, interpret
 
+ANN_MIN_DOCS = 50_000  # "auto" switches to HNSW from this corpus size (see PHASE_3_1_COMPLETION.md)
 Mode = Literal["adaptive", "sparse", "dense", "hybrid", "hybrid_rerank"]
 
 FIXED_STRATEGIES: dict[str, dict] = {
@@ -90,11 +94,33 @@ class RetrievalRun(BaseModel):
                          "explanation and are not comparable with each other or calibrated probabilities.")
 
 
+class _LazyScores:
+    """Cosine scores from an ANN search, with exact scores computed on demand for other documents."""
+
+    def __init__(self, known: dict[int, float], index: DenseIndex, qvec):
+        self.known, self.index, self.qvec = dict(known), index, qvec
+
+    def __getitem__(self, i: int) -> float:
+        if i not in self.known:
+            self.known[i] = self.index.score_one(i, self.qvec)
+        return self.known[i]
+
+    def __bool__(self) -> bool:
+        return True
+
+
+def title_key(text: Optional[str]) -> Optional[str]:
+    """Normalised title for exact lookup; None for titles too short to identify a paper (< 4 words)."""
+    words = re.findall(r"[a-z0-9]+", fold(text or ""))
+    return " ".join(words) if len(words) >= 4 else None
+
+
 class RetrievalEngine:
     def __init__(self, documents: list[Document], *, encoder: Optional[Encoder] = None,
                  encoder_status: Optional[EncoderStatus] = None, reranker: Optional[CrossEncoderReranker] = None,
                  reranker_status: Optional[RerankerStatus] = None, graph_conn: Optional[sqlite3.Connection] = None,
-                 embedding_cache: Optional[EmbeddingCache] = None, field_weights: Optional[dict[str, float]] = None):
+                 embedding_cache: Optional[EmbeddingCache] = None, field_weights: Optional[dict[str, float]] = None,
+                 dense_index_kind: Optional[str] = None, ann_dir: Optional[str] = None):
         self.documents = documents
         self.encoder, self.encoder_status = encoder, encoder_status or EncoderStatus(encoder is not None, "active" if encoder else "not_configured")
         self.reranker, self.reranker_status = reranker, reranker_status or RerankerStatus(reranker is not None, "active" if reranker else "not_configured")
@@ -106,6 +132,17 @@ class RetrievalEngine:
         self._dense: Optional[DenseIndex] = None
         self._graph: Optional[GraphSignalProvider] = None
         self.by_node = {d.graph_node: i for i, d in enumerate(documents) if d.graph_node}
+        # Dense index kind: "exact" (default), "hnsw" (FAISS, if installed) or "auto" (HNSW from ANN_MIN_DOCS up).
+        self.dense_index_kind = (dense_index_kind or os.getenv("NEURIR_DENSE_INDEX", "exact")).lower()
+        self.ann_dir = ann_dir
+        self.ann: Optional[HnswIndex] = None
+        self.ann_status = "not_requested" if self.dense_index_kind == "exact" else "pending"
+        self.pos_by_id = {d.id: i for i, d in enumerate(documents)}
+        self.by_title: dict[str, list[int]] = {}
+        for i, d in enumerate(documents):
+            k = title_key(d.title)
+            if k:
+                self.by_title.setdefault(k, []).append(i)
 
     # -- lazily built components -------------------------------------------------
     def dense_index(self) -> Optional[DenseIndex]:
@@ -116,7 +153,38 @@ class RetrievalEngine:
             vectors = embed_documents(self.encoder, [d.dense_text() for d in self.documents], self.cache)
             self._dense = DenseIndex(vectors)
             self.index_ms["dense_index"] = round((time.perf_counter() - started) * 1000, 2)
+            self._maybe_ann(vectors)
         return self._dense
+
+    def _maybe_ann(self, vectors) -> None:
+        kind = self.dense_index_kind
+        if kind == "exact":
+            return
+        if kind == "auto" and len(self.documents) < ANN_MIN_DOCS:
+            self.ann_status = f"exact_below_{ANN_MIN_DOCS}_documents"
+            return
+        ok, why = ann_available()
+        if not ok:
+            self.ann_status = why
+            return
+        model_id = self.encoder_status.model_id or "unknown"
+        ids = [d.id for d in self.documents]
+        started = time.perf_counter()
+        if self.ann_dir:
+            self.ann, why = HnswIndex.load(self.ann_dir, model_id=model_id, doc_ids=ids)
+            if self.ann is not None:
+                self.ann_status = "hnsw_loaded"
+                self.index_ms["ann_load"] = round((time.perf_counter() - started) * 1000, 2)
+                return
+        try:
+            self.ann = HnswIndex.build(vectors, ids, model_id=model_id)
+        except Exception as exc:  # never let an index failure break retrieval
+            self.ann, self.ann_status = None, f"ann_build_failed:{type(exc).__name__}"
+            return
+        self.index_ms["ann_build"] = round((time.perf_counter() - started) * 1000, 2)
+        self.ann_status = "hnsw_built" + (f" (rebuilt: {why})" if self.ann_dir else "")
+        if self.ann_dir:
+            self.ann.save(self.ann_dir)
 
     def graph_provider(self) -> Optional[GraphSignalProvider]:
         if self.graph_conn is None:
@@ -148,8 +216,20 @@ class RetrievalEngine:
         graph_ok = graph and self.graph_conn is not None
         if graph and self.graph_conn is None and mode == "adaptive":
             fallbacks.append("graph_requested_but_no_graph_available")
+        # Exact title lookup: a query that equals a stored title (case, punctuation and quotes ignored) is a
+        # known-item request whatever its wording looks like. This is a lookup, not a guess.
+        qkey = title_key(query) if mode == "adaptive" and not interp.identifiers else None
+        title_hits = self.by_title.get(qkey, []) if qkey else []
+        if title_hits:
+            update = {"rules_fired": interp.rules_fired + ["known_item:exact_title_match"]}
+            if interp.intent != "known_item":
+                update.update(intent="known_item", secondary_intents=[interp.intent] + interp.secondary_intents)
+            interp = interp.model_copy(update=update)
         if mode == "adaptive":
             strategy = select_strategy(interp, graph_enabled=graph_ok)
+            if title_hits:
+                strategy.weights["title_match"] = 2.0
+                strategy.rule = "query equals a stored paper title"
         else:
             strategy = Strategy(name=f"fixed:{mode}", rule="baseline mode requested", description=f"Fixed {mode} baseline.",
                                 **FIXED_STRATEGIES[mode])
@@ -206,6 +286,11 @@ class RetrievalEngine:
             stages.append(StageTrace(name="identifier_lookup", executed=True, candidates=len(id_hits),
                                      ms=clock("identifier", t), detail={"identifiers": interp.identifiers}))
 
+        if title_hits:
+            rankings["title_match"] = [(key(i), 1.0) for i in title_hits if allowed is None or i in allowed]
+            stages.append(StageTrace(name="title_match", executed=True, candidates=len(rankings["title_match"]),
+                                     detail={"documents": [self.documents[i].id for i in title_hits]}))
+
         # Sparse ------------------------------------------------------------------------------
         sparse_all: dict[int, object] = {}
         sparse_rank: dict[int, int] = {}
@@ -246,14 +331,27 @@ class RetrievalEngine:
                     rankings["sparse"] = [(key(h.index), round(h.score, 6)) for h in ordered[:depth]]
             else:
                 qvec = self.encoder.encode([expanded.dense_text], kind="query")[0]
-                dense_scores = index.scores(qvec)
-                candidates = range(len(dense_scores)) if allowed is None else sorted(allowed)
-                ordered_idx = sorted(candidates, key=lambda i: (-dense_scores[i], i))
+                if self.ann is not None and allowed is None:
+                    # Approximate search: ranks are known for the returned top-k only; any other
+                    # document's cosine is computed exactly from its stored vector when it is shown.
+                    hits = [(self.pos_by_id[d], s) for d, s in self.ann.search(qvec, depth)]
+                    exact = {i: s for i, s in hits}
+                    dense_scores = _LazyScores(exact, index, qvec)
+                    ordered_idx = [i for i, _ in hits]
+                    index_used = "hnsw"
+                else:
+                    if self.dense_index_kind != "exact" and self.ann is None:
+                        fallbacks.append(f"ann_unavailable_used_exact:{self.ann_status}")
+                    dense_scores = index.scores(qvec)
+                    candidates = range(len(dense_scores)) if allowed is None else sorted(allowed)
+                    ordered_idx = sorted(candidates, key=lambda i: (-dense_scores[i], i))
+                    index_used = "exact"
                 dense_rank = {i: r for r, i in enumerate(ordered_idx, 1)}
                 rankings["dense"] = [(key(i), round(dense_scores[i], 6)) for i in ordered_idx[:depth]]
                 stages.append(StageTrace(name="dense_biencoder", executed=True, candidates=len(rankings["dense"]),
                                          ms=clock("dense", t), detail={"model": self.encoder_status.model_id,
                                                                        "dimension": self.encoder_status.dimension,
+                                                                       "index": index_used, "index_status": self.ann_status,
                                                                        "encoded_text": expanded.dense_text}))
         # Graph signals ---------------------------------------------------------------------------
         graph_signals: dict[int, object] = {}
@@ -354,6 +452,8 @@ def _explain(r: RankedResult, docs: list[Document], by_node: dict) -> list[str]:
     out: list[str] = []
     if r.identifier_match:
         out.append("Exact identifier match with the query.")
+    if "title_match" in r.retrieved_by:
+        out.append("Title equals the query exactly.")
     if r.sparse and r.sparse.rank:
         fields = ", ".join(f"{f}: {', '.join(t[:4])}" for f, t in r.sparse_matches.items())
         out.append(f"Lexical (BM25F) rank {r.sparse.rank}, score {r.sparse.score:.2f}" + (f" — matched {fields}" if fields else "") + ".")

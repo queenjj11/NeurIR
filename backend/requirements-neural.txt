@@ -7,3 +7,7 @@
 # falls back to BM25F; no neural score is ever fabricated.
 # Verified 2026-12-16: Python 3.12.7, torch 2.14.0, transformers 5.27.1, sentence-transformers 5.7.0 (CPU, Apple M3).
 sentence-transformers>=5.0,<6
+# Optional approximate nearest-neighbour index (NEURIR_DENSE_INDEX=hnsw|auto). hnswlib is used rather than
+# faiss-cpu because the PyPI wheels of faiss-cpu and torch each bundle an OpenMP runtime on macOS and abort
+# when both initialise in one process ("OMP: Error #15"). Exact search is the default and the fallback.
+hnswlib>=0.8,<0.9

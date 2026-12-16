@@ -42,7 +42,7 @@ def test_interpret_endpoint(client):
 
 
 def test_adaptive_search_without_models_falls_back_honestly(client):
-    r = client.get("/api/adaptive/search", params={"q": "graph neural networks for molecule retrieval"})
+    r = client.get("/api/adaptive/search", params={"q": "graph neural networks applied to molecules"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert "dense_unavailable:disabled_by_configuration" in body["fallbacks"]
@@ -58,7 +58,7 @@ def test_adaptive_search_without_models_falls_back_honestly(client):
 
 def test_adaptive_search_with_models_and_graph(client, with_models):
     assert client.post("/api/graph/ingest/search", json={"query": "graph neural networks"}).status_code == 200
-    r = client.get("/api/adaptive/search", params={"q": "graph neural networks for molecule retrieval", "limit": 5})
+    r = client.get("/api/adaptive/search", params={"q": "graph neural networks applied to molecules", "limit": 5})
     body = r.json()
     assert r.status_code == 200 and body["fallbacks"] == []
     assert body["corpus"]["live_matched_to_graph"] >= 1  # live records resolved to stored graph papers
@@ -96,3 +96,14 @@ def test_existing_endpoints_unchanged(client):
     assert client.get("/api/lab", params={"q": "graph neural networks"}).status_code == 200
     assert client.get("/api/graph/stats").status_code == 200
     assert client.get("/api/adaptive/status").json()["local_graph_papers"] == 0
+
+
+def test_exact_title_routes_to_known_item(client, with_models):
+    body = client.get("/api/adaptive/search", params={"q": "Graph Neural Networks for Molecule Retrieval."}).json()
+    assert body["interpretation"]["intent"] == "known_item"
+    assert "known_item:exact_title_match" in body["interpretation"]["rules_fired"]
+    assert body["strategy"]["name"] == "known_item" and body["strategy"]["rerank"] is False
+    top = body["results"][0]
+    assert "title_match" in top["retrieval"]["retrieved_by"]
+    assert top["paper"]["title"].lower().startswith("graph neural networks for molecule retrieval")
+    assert any(s["name"] == "title_match" and s["executed"] for s in body["stages"])

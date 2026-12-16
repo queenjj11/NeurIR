@@ -259,6 +259,11 @@ class DenseIndex:
             return (self.matrix @ np.asarray(query_vec, dtype=np.float32)).tolist()
         return [sum(a * b for a, b in zip(row, query_vec)) for row in self.matrix]
 
+    def score_one(self, i: int, query_vec: list[float]) -> float:
+        if np is not None:
+            return float(self.matrix[i] @ np.asarray(query_vec, dtype=np.float32))
+        return sum(a * b for a, b in zip(self.matrix[i], query_vec))
+
     def search(self, query_vec: list[float], k: int = 100) -> list[tuple[int, float]]:
         s = self.scores(query_vec)
         if np is not None and s:
