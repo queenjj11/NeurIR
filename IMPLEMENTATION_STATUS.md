@@ -1,326 +1,177 @@
 # NeurIR 2.0 IMPLEMENTATION STATUS
 
-**Current Date:** 2026-12-16  
-**Overall Progress:** Phase 1 (foundation) of 8 implemented; none of the five NeurIR 2.0 features exists yet  
-**Branch:** `feature/neurir-2.0-research-intelligence`  
-**Repository:** `~/Desktop/NeurIR/neurir/` (permanent; history recovered 2026-12-16)  
-**Tests:** 51/51 passing ✅
+**Current Date:** 2026-12-16
+**Overall progress:**
+- Phases 1 (foundation) and 2 (scientific knowledge graph) of 8 are implemented and tested.
+- Of the five NeurIR 2.0 features, the knowledge graph exists. Adaptive retrieval, research intelligence, evolution and self-evaluation do not.
+
+**Branch:** `feature/neurir-2.0-research-intelligence`
+**Repository:** `~/Desktop/NeurIR/neurir/`
+**Schema version:** `0.7.0`
+**Tests:** 137/137 backend, 4/4 frontend unit, frontend production build passes (run 2026-12-16)
 
 ---
 
-## COMPLETED: Phase 1 - Foundation ✅
+## COMPLETED: Phase 1 — Foundation ✅
 
-### Database Infrastructure
-- ✅ SQLite connection management with WAL mode
-- ✅ Migration system (versions 0.1.0 → 0.5.0; transactional, numerically ordered, applied on every start)
-- ✅ Schema: 6 entity tables + relationships + extraction + evaluation
-- ✅ Data Access Layer (DAL) for papers, authors, concepts, extractions
-- ✅ FastAPI lifespan integration
-- ✅ 42 database/migration/identity tests + 9 retrieval tests (51/51 passing)
-- ✅ Existing API endpoints unchanged (startup now also initializes the database)
-- ✅ Phase 1.1 hardening: migration runner, semantic version order, identifier-only author resolution (see `PHASE_1_COMPLETION.md`)
+- SQLite with WAL mode and enforced foreign keys.
+- A transactional migration runner: numeric version order, runs on every start, refuses a newer schema. It supports foreign-keys-off table rebuilds since Phase 2.
+- Identifier-only author resolution (ORCID with checksum, source IDs) with provenance and a review-candidate queue.
+- See `PHASE_1_COMPLETION.md`.
 
-**Files:**
-- `backend/app/database/` - Database module (4 files)
-- `backend/app/main.py` - Updated with DB initialization
-- `backend/tests/test_database.py` - Comprehensive DB tests
-- `backend/tests/conftest.py` - Test fixtures
-- `PHASE_0_AUDIT.md` - Detailed audit
-- `PHASE_1_COMPLETION.md` - Phase 1 report
+## COMPLETED: Phase 2 — Scientific Knowledge Graph ✅
 
----
+**Paper identity and deduplication:**
+- Identifier resolution and normalisation across DOI, PMID, PMCID, arXiv, source IDs and canonical URL.
+- Papers are never merged on title; same titles become review candidates.
+- Provenance is kept per source, including the external citation count.
 
-## NEXT (not started): Phase 2 - Knowledge Graph
+**Graph schema and construction:**
+- Typed graph of 6 entity types and 9 relationship types.
+- Endpoint-type rules are enforced in SQLite.
+- Edges are unique, with multiple per-source evidence rows.
+- Idempotent graph builder over live arXiv, Europe PMC and Crossref records.
+- On-demand citation fetching (Europe PMC and Crossref) with a PMID→DOI crosswalk.
 
-### What Phase 2 Will Implement
-1. **Graph Builder Module**
-   - Extract entities from paper metadata
-   - Create relationships between papers, authors, concepts
-   - Entity resolution to prevent duplicates
+**Querying and visualisation:**
+- Bounded, cycle-safe traversal using recursive CTEs: neighbourhood, citations, connection, related papers, author network, concept overview.
+- Analytics, with graph counts labelled calculated and provider citation counts labelled external.
+- 16 endpoints under `/api/graph`.
+- Interactive Cytoscape.js explorer in the "Knowledge graph" tab.
 
-2. **Graph Queries API**
-   - `GET /api/graph/nodes` - List entities by type
-   - `GET /api/graph/node/{id}` - Entity details with relationships
-   - `GET /api/graph/neighbors/{id}` - Neighborhood expansion
-   - `GET /api/graph/search` - Graph search
-   - `GET /api/graph/statistics` - Graph metrics
+**Persistence:**
+- Predictable database path `backend/data/neurir_research.db` (override with `NEURIR_DB_PATH`).
+- Docker named volume `neurir-data`. Not run: Docker is not installed on the development machine.
 
-3. **Frontend Knowledge Graph Explorer**
-   - Interactive visualization of papers, authors, concepts
-   - Zoom and pan controls
-   - Expandable relationships
-   - Node-type and relationship-type filters
-   - Detail panels for papers and authors
+**Full report, including limitations:** `PHASE_2_COMPLETION.md`.
 
-4. **Graph Persistence**
-   - Build graphs from search results
-   - Store relationships in database
-   - Cross-restart persistence
+## REMAINING: Phases 3–8 (not started)
 
-### Expected Outcomes
-- Researchers can explore relationships between papers, authors, concepts
-- Papers can be navigated through concept connections
-- Authors can be discovered through institution/concept associations
-- Graph statistics provide insight into research landscape
+| Phase | Scope |
+|---|---|
+| 3 | Adaptive multi-stage retrieval: query understanding and expansion, multi-stage candidates, adaptive ranking |
+| 4 | Research intelligence: evidence-grounded extraction (this is also the intended producer of verified `USES_*`, `EXTENDS`, `CONTRADICTS` and `RELATED_TO` edges), comparison, synthesis |
+| 5 | Research evolution: trends, methodology evolution, limitation analysis, evidence-backed gap discovery |
+| 6 | Self-evaluation: benchmarks with relevance judgments, nDCG/MRR/Recall/MAP, robustness, experiment tracking |
+| 7 | Integration and polish |
+| 8 | Final validation and report |
+
+Phase 3 has not been started. Phase 2 was tested and verified first, as required.
 
 ---
 
-## REMAINING: Phases 3-8 (not started)
+## ARCHITECTURE
 
-### Phase 3: Adaptive Multi-Stage Retrieval
-- Query understanding module (parse research intent)
-- Query expansion (add synonyms, relate concepts)
-- Multi-stage candidate retrieval
-- Hybrid ranking orchestration
-- Neural reranking integration
-- Adaptive configuration based on query type
+```
+React (Vite :5173)
+  Search · Similar · Ranking lab · Knowledge graph (lazy-loaded Cytoscape.js) · Efficiency · System
+        │ HTTP
+FastAPI (:8000)
+  /api/search  /api/similar  /api/lab   ── sources.fetch_candidates ── arXiv · Europe PMC · Crossref
+  /api/graph/* ── graph.builder / graph.queries / graph.adapters
+        │
+SQLite (backend/data/neurir_research.db, schema 0.7.0)
+  papers · authors · institutions · concepts · methodologies · datasets
+  paper_identifiers · paper_provenance · paper_identity_candidates
+  author_identifiers · author_provenance · author_identity_candidates
+  graph_nodes · graph_edges · graph_edge_evidence · edge_type_rules · entity_identifiers
+  extracted_information · benchmark_datasets · experiments · _migrations
+```
 
-### Phase 4: Research Intelligence
-- Information extraction pipeline (research question, methodology, findings, limitations)
-- Evidence-grounding system (track sources for all claims)
-- Paper comparison view (side-by-side methodology/dataset/findings)
-- Research synthesis across multiple papers
+## DATABASE SCHEMA (0.7.0)
 
-### Phase 5: Research Evolution
-- Trend analysis (publication counts, emerging topics over time)
-- Methodology evolution (adoption, replacement, combination tracking)
-- Limitation analysis (recurring limitations across papers)
-- Research gap discovery (evidence-supported hypotheses)
+**Entities.** Each of `papers`, `authors`, `institutions`, `concepts`, `methodologies` and `datasets` has one node per row in `graph_nodes`, kept in sync by triggers.
 
-### Phase 6: Self-Evaluation
-- Benchmark infrastructure with relevance judgments
-- Evaluation metrics (nDCG, MRR, Recall, MAP, etc.)
-- Robustness testing (synonym variations, spelling changes, etc.)
-- Model disagreement analysis
-- Experiment tracking and reproducibility
+**Relationships.** `graph_edges` holds the nine typed relationships:
+- `CITES`
+- `AUTHORED_BY`
+- `AFFILIATED_WITH` (paper-scoped)
+- `USES_METHODOLOGY`
+- `USES_DATASET`
+- `STUDIES_CONCEPT`
+- `RELATED_TO`
+- `EXTENDS`
+- `CONTRADICTS`
 
-### Phase 7: Integration & Polish
-- Connect all modules into cohesive application
-- Consistent UI/UX across all pages
-- Error handling and edge cases
-- Comprehensive documentation
+**Evidence.** `graph_edge_evidence` records the source, evidence type, confidence, text and extraction method for each edge.
 
-### Phase 8: Final Validation
-- Full test suite execution
-- Production frontend build
-- Final implementation report
-- Git push to remote if credentials available
+**Identity:**
+- `paper_identifiers` and `author_identifiers` are unique per (scheme, value).
+- The provenance tables record every observation.
+- The candidate tables hold unreviewed possible duplicates, which are never merged automatically.
 
----
+**Removed in 0.7.0.** The legacy `authored_by`, `discusses`, `uses_method` and `uses_dataset` tables. They were empty in normal use; any rows were copied into typed edges first.
 
-## LOCAL SETUP INSTRUCTIONS
+## LOCAL SETUP
 
-### Prerequisites
+Run each block from the repository root; the two servers go in separate terminals.
+
 ```bash
-# Python 3.9+
-python --version
-
-# Install dependencies
 pip install -r backend/requirements.txt
 ```
 
-### Starting the Backend
 ```bash
-# from the repository root
-PYTHONPATH=backend python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+PYTHONPATH=backend python -m uvicorn app.main:app --port 8000
 ```
 
-The API will initialize the database automatically on startup.
-
-**Expected output:**
-```
-INFO:neurir:Initializing NeurIR 2.0 database at neurir_research.db
-INFO:neurir.db:Database initialization complete
-```
-
-### Running Tests
 ```bash
-# from the repository root
-PYTHONPATH=backend python -m pytest backend/tests -v
+cd frontend && npm ci && npm run dev
 ```
 
-Expected: **51/51 tests passing**
+Expected startup log: `Initializing NeurIR 2.0 database at <repo>/backend/data/neurir_research.db`.
 
-### Accessing the API
-- **Health check:** `curl http://localhost:8000/health`
-- **API docs:** `http://localhost:8000/docs`
-- **System diagnostics:** `curl http://localhost:8000/api/diagnostics | jq .database`
+### Tests
 
----
-
-## ARCHITECTURE OVERVIEW
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                   React Frontend                        │
-│  (Search, Graph, Intelligence, Evolution, Evaluation)  │
-└─────────────────────────────────────────────────────────┘
-                           │
-                    HTTP (Vite: 5173)
-                           │
-┌─────────────────────────────────────────────────────────┐
-│                   FastAPI Backend                       │
-│  ├─ /api/search        (Live Literature APIs)          │
-│  ├─ /api/similar       (Paper-as-query)                │
-│  ├─ /api/lab           (Ranking comparison)            │
-│  ├─ /api/graph/*       (Knowledge Graph) [PLANNED]     │
-│  ├─ /api/research/*    (Intelligence) [PLANNED]        │
-│  └─ /api/trends/*      (Evolution) [PLANNED]           │
-└─────────────────────────────────────────────────────────┘
-                           │
-                      SQLite DB
-                 (neurir_research.db)
-                      │
-            ┌─────────┼─────────┐
-            │         │         │
-      Retrieval   Knowledge   Research
-      Logic       Graph       Data
+```bash
+PYTHONPATH=backend python -m pytest backend/tests -q
 ```
 
----
+```bash
+cd frontend && npm test && npm run build
+```
 
-## DATABASE SCHEMA (Implemented)
+Expected: 137 backend tests pass; 4 frontend tests pass; the build exits 0.
 
-**Entities:**
-- `papers` - Full records with source, DOI, year, venue
-- `authors` - Name, ORCID, normalized fields
-- `institutions` - Name, ROR ID, country
-- `concepts` - Research topics (MeSH, ArXiv categories, custom)
-- `methodologies` - Techniques and approaches
-- `datasets` - Research datasets with URLs
+### API
 
-**Relationships:**
-- `authored_by` - Paper → Authors (with position)
-- `discusses` - Paper → Concepts (with confidence & evidence)
-- `uses_method` - Paper → Methodology
-- `uses_dataset` - Paper → Dataset
-- `cites` - Paper → Paper (future implementation)
+- Health: `curl http://localhost:8000/health`
+- Docs: `http://localhost:8000/docs`
+- Graph statistics: `curl http://localhost:8000/api/graph/stats`
+- Schema version: `curl http://localhost:8000/api/diagnostics`, field `database.schema_version`
 
-**Extraction & Evaluation:**
-- `extracted_information` - Structured research fields
-- `benchmark_datasets` - Query sets with relevance labels
-- `experiments` - Experiment runs with full metrics
+## KNOWN LIMITATIONS (summary; see `PHASE_2_COMPLETION.md` §10)
 
----
+| Area | Limitation |
+|---|---|
+| Docker | Compose and volume configuration was not run (no Docker on the machine) |
+| Institutions | Exact affiliation strings; no ROR lookup |
+| Concepts | Provider metadata only; Crossref papers get none |
+| Methods/datasets | Gazetteer mentions, marked unverified |
+| Asserted relations | No automatic producer and no HTTP endpoint yet |
+| Identity review | Read-only queue; no resolve or merge workflow |
+| Citations | On demand per paper; arXiv has no citation API; Crossref only lists open deposits |
+| Scale | `LIKE` search; traversal not benchmarked beyond ~180 papers |
+| Frontend tests | Pure model unit tests only; manual browser verification |
 
-## TESTING STRATEGY
+## VERIFICATION STATUS (2026-12-16)
 
-### Unit Tests
-- Database layer (create, read, relationships) ✅ 5/5
-- Retrieval algorithms (ranking, fusion) ✅ 9/9
-- Future: Extraction, Graph queries, Trends
-
-### Integration Tests
-- Search to graph construction (Phase 2)
-- Paper comparison workflow (Phase 4)
-- Trend analysis accuracy (Phase 5)
-
-### Manual Testing
-- API endpoints with curl/Postman
-- Frontend UI in browser
-- End-to-end workflows
-
----
-
-## KEY DESIGN DECISIONS
-
-1. **SQLite over PostgreSQL/MongoDB**
-   - Local-first, no external infrastructure
-   - Acceptable for research-scale corpus
-   - Easy to distribute and version control
-
-2. **DAL Abstraction**
-   - Separates data access from business logic
-   - Enables easy mocking in tests
-   - Future-proof for ORM migration
-
-3. **Stateless Search + Stateful Graph**
-   - Live API calls remain stateless for freshness
-   - Graph builds from search results
-   - User can choose to persist findings
-
-4. **Explicit Entity Resolution** (authors: implemented in `AuthorDAL.resolve`; papers: not yet)
-   - Use stable IDs: DOI, arXiv ID, ORCID
-   - Avoid false merges on name similarity
-   - User-reviewable before persisting
-
-5. **Evidence-Grounded Claims**
-   - Every extraction linked to source
-   - No fabricated findings
-   - Clear confidence scores
-
----
-
-## KNOWN LIMITATIONS & MITIGATION
-
-| Issue | Current | Mitigation |
-|-------|---------|-----------|
-| No data ingestion | Schema only | Phase 2 builds graph from search results |
-| No duplicate detection | Manual | Phase 2 entity resolution system |
-| Limited query optimization | SQLite FTS not used | Acceptable for research scale |
-| No multi-user support | Single session | Out of scope for research prototype |
-| No password auth | None required | Running on localhost only |
-
----
-
-## NEXT SESSION: PHASE 2 KICKOFF
-
-When resuming work:
-
-1. **Review Phase 1**
-   ```bash
-   git log --oneline | head -5
-   PYTHONPATH=backend python -m pytest backend/tests -v
-   ```
-
-2. **Start Phase 2: Knowledge Graph**
-   - Create `backend/app/knowledge_graph/builder.py`
-   - Implement `PaperGraphBuilder` class
-   - Add entity resolution logic
-   - Create graph query APIs
-
-3. **Frontend additions**
-   - New "Knowledge Graph" page in React
-   - Graph visualization component
-   - Node and relationship filtering
-
-4. **Testing**
-   - Graph creation from papers
-   - Entity deduplication
-   - Relationship queries
-
----
-
-## VERIFICATION STATUS
-
-There is no CI. The following were checked locally on 2026-12-16:
-- ✅ 51/51 backend tests pass
-- ✅ Migrations 0.1.0–0.5.0 apply to fresh and existing databases (WAL mode on, foreign keys enforced)
-- ✅ The API starts twice in a row against a temporary database through the FastAPI lifespan, reaching schema 0.5.0
-- ⏳ The API has not been started against a real database file, and the endpoints have not been exercised manually
-
-**Before next phase:**
-1. Run full test suite
-2. Verify database creation
-3. Test API endpoints manually
-4. Build frontend: `cd frontend && npm ci && npm run build` (passes).
-
----
+- ✅ 137/137 backend tests pass; mutation checks catch the defects each safety rule guards against.
+- ✅ Migrations 0.1.0 → 0.7.0 apply to fresh databases and upgrade a 0.5.0 database with data preserved (tested).
+- ✅ The API restarts against the same database with graph data intact (tested).
+- ✅ Frontend: 4/4 unit tests, `tsc -b` and `vite build` pass.
+- ✅ Manually exercised in a browser against the real API and live providers. The database lived in a temporary scratch location and was not committed.
+- ⏳ Docker volume persistence was not executed.
 
 ## RESOURCES
 
-- **Git Repository:** `https://github.com/queenjj11/NeurIR`
-- **Local Branch:** `feature/neurir-2.0-research-intelligence`
-- **Working Database:** `neurir_research.db` (created on first run)
-- **Documentation:**
-  - `PHASE_0_AUDIT.md` - Architecture audit
-  - `PHASE_1_COMPLETION.md` - Detailed phase report
-  - `IMPLEMENTATION_STATUS.md` - This file
+- Repository: `https://github.com/queenjj11/NeurIR`
+- Docs:
+  - `PHASE_0_AUDIT.md`
+  - `PHASE_1_COMPLETION.md`
+  - `PHASE_2_IMPLEMENTATION_PLAN.md`
+  - `PHASE_2_COMPLETION.md`
+  - `IMPLEMENTATION_STATUS.md`
 
 ---
 
-**Last Updated:** 2026-12-16  
-**Phase Status:** Phase 1 + 1.1 hardening complete; Phase 2 not started  
-**Tests:** 51/51 passing  
-**Documentation:** Comprehensive audit and phase reports included
-
+**Last updated:** 2026-12-16 · **Phase status:** Phases 1, 1.1 and 2 complete; Phase 3 not started
