@@ -1,9 +1,9 @@
 # NeurIR 2.0 IMPLEMENTATION STATUS
 
 **Current Date:** 2026-12-16  
-**Overall Progress:** 20% (Phase 1 of 8 complete)  
+**Overall Progress:** Phase 1 (foundation) of 8 implemented; none of the five NeurIR 2.0 features exists yet  
 **Branch:** `feature/neurir-2.0-research-intelligence`  
-**Commits:** 2 (database foundation established)  
+**Repository:** `~/Desktop/NeurIR/neurir/` (permanent; history recovered 2026-12-16)  
 **Tests:** 14/14 passing ✅
 
 ---
@@ -17,7 +17,8 @@
 - ✅ Data Access Layer (DAL) for papers, authors, concepts, extractions
 - ✅ FastAPI lifespan integration
 - ✅ 5 new tests + 9 existing tests (14/14 passing)
-- ✅ Backward compatible with existing API
+- ✅ Existing API endpoints unchanged (startup now also initializes the database)
+- ⚠️ Known defects (stale-database migrations, name-only author merging): see `PHASE_1_COMPLETION.md`
 
 **Files:**
 - `backend/app/database/` - Database module (4 files)
@@ -29,7 +30,7 @@
 
 ---
 
-## IN PROGRESS: Phase 2 - Knowledge Graph
+## NEXT (not started): Phase 2 - Knowledge Graph
 
 ### What Phase 2 Will Implement
 1. **Graph Builder Module**
@@ -64,9 +65,9 @@
 
 ---
 
-## REMAINING: Phases 3-8
+## REMAINING: Phases 3-8 (not started)
 
-### Phase 3: Adaptive Multi-Stage Retrieval (Days 6-8)
+### Phase 3: Adaptive Multi-Stage Retrieval
 - Query understanding module (parse research intent)
 - Query expansion (add synonyms, relate concepts)
 - Multi-stage candidate retrieval
@@ -74,32 +75,32 @@
 - Neural reranking integration
 - Adaptive configuration based on query type
 
-### Phase 4: Research Intelligence (Days 9-11)
+### Phase 4: Research Intelligence
 - Information extraction pipeline (research question, methodology, findings, limitations)
 - Evidence-grounding system (track sources for all claims)
 - Paper comparison view (side-by-side methodology/dataset/findings)
 - Research synthesis across multiple papers
 
-### Phase 5: Research Evolution (Days 12-14)
+### Phase 5: Research Evolution
 - Trend analysis (publication counts, emerging topics over time)
 - Methodology evolution (adoption, replacement, combination tracking)
 - Limitation analysis (recurring limitations across papers)
 - Research gap discovery (evidence-supported hypotheses)
 
-### Phase 6: Self-Evaluation (Days 15-17)
+### Phase 6: Self-Evaluation
 - Benchmark infrastructure with relevance judgments
 - Evaluation metrics (nDCG, MRR, Recall, MAP, etc.)
 - Robustness testing (synonym variations, spelling changes, etc.)
 - Model disagreement analysis
 - Experiment tracking and reproducibility
 
-### Phase 7: Integration & Polish (Days 18-19)
+### Phase 7: Integration & Polish
 - Connect all modules into cohesive application
 - Consistent UI/UX across all pages
 - Error handling and edge cases
 - Comprehensive documentation
 
-### Phase 8: Final Validation (Day 20)
+### Phase 8: Final Validation
 - Full test suite execution
 - Production frontend build
 - Final implementation report
@@ -120,7 +121,7 @@ pip install -r backend/requirements.txt
 
 ### Starting the Backend
 ```bash
-cd backend
+# from the repository root
 PYTHONPATH=backend python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
@@ -134,8 +135,8 @@ INFO:neurir.db:Database initialization complete
 
 ### Running Tests
 ```bash
-cd backend
-PYTHONPATH=backend python -m pytest tests/ -v
+# from the repository root
+PYTHONPATH=backend python -m pytest backend/tests -v
 ```
 
 Expected: **14/14 tests passing**
@@ -162,9 +163,9 @@ Expected: **14/14 tests passing**
 │  ├─ /api/search        (Live Literature APIs)          │
 │  ├─ /api/similar       (Paper-as-query)                │
 │  ├─ /api/lab           (Ranking comparison)            │
-│  ├─ /api/graph/*       (Knowledge Graph) [NEW]         │
-│  ├─ /api/research/*    (Intelligence) [NEW]            │
-│  └─ /api/trends/*      (Evolution) [NEW]               │
+│  ├─ /api/graph/*       (Knowledge Graph) [PLANNED]     │
+│  ├─ /api/research/*    (Intelligence) [PLANNED]        │
+│  └─ /api/trends/*      (Evolution) [PLANNED]           │
 └─────────────────────────────────────────────────────────┘
                            │
                       SQLite DB
@@ -238,7 +239,7 @@ Expected: **14/14 tests passing**
    - Graph builds from search results
    - User can choose to persist findings
 
-4. **Explicit Entity Resolution**
+4. **Explicit Entity Resolution** (goal; the current `AuthorDAL` does not meet it yet)
    - Use stable IDs: DOI, arXiv ID, ORCID
    - Avoid false merges on name similarity
    - User-reviewable before persisting
@@ -269,7 +270,7 @@ When resuming work:
 1. **Review Phase 1**
    ```bash
    git log --oneline | head -5
-   PYTHONPATH=backend python -m pytest tests/ -v
+   PYTHONPATH=backend python -m pytest backend/tests -v
    ```
 
 2. **Start Phase 2: Knowledge Graph**
@@ -290,20 +291,19 @@ When resuming work:
 
 ---
 
-## CONTINUOUS INTEGRATION
+## VERIFICATION STATUS
 
-**Current CI Status:**
-- ✅ All unit tests passing
-- ✅ No runtime errors
-- ✅ Database migrations working
-- ✅ API functional with existing endpoints
-- ✅ Backward compatible
+There is no CI. The following were checked locally on 2026-12-16:
+- ✅ 14/14 backend tests pass
+- ✅ Migrations 0.1.0–0.4.0 apply to a fresh temporary database (WAL mode on, foreign keys enforced)
+- ⚠️ Migrations are not applied to an already-initialized database (known defect)
+- ⏳ The API has not been started against a real database file, and the endpoints have not been exercised manually
 
 **Before next phase:**
 1. Run full test suite
 2. Verify database creation
 3. Test API endpoints manually
-4. Build frontend (should still work)
+4. Build frontend. `npm run build` currently fails at `tsc -b` (TS2339: `import.meta.env` is untyped because `src/vite-env.d.ts` is missing). This predates NeurIR 2.0 (the frontend is unchanged since `main`). `vite build` alone succeeds.
 
 ---
 
@@ -320,7 +320,7 @@ When resuming work:
 ---
 
 **Last Updated:** 2026-12-16  
-**Phase Status:** ✅ Phase 1 Complete, Ready for Phase 2  
-**Code Quality:** 14/14 tests passing, fully typed Python  
+**Phase Status:** Phase 1 implemented; fix known defects 1–3 before Phase 2  
+**Tests:** 14/14 passing  
 **Documentation:** Comprehensive audit and phase reports included
 

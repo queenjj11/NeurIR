@@ -8,6 +8,7 @@ venv/
 # Frontend
 node_modules/
 dist/
+*.tsbuildinfo
 
 # Secrets and local configuration
 .env
@@ -18,3 +19,7 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm

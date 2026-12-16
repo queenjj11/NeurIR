@@ -21,8 +21,8 @@ Phase 1 established the persistent data layer for NeurIR 2.0, moving from a stat
 - **Migration System** (`backend/app/database/migrations.py`)
   - Version-based migration tracking
   - Four migration versions implemented (0.1.0 → 0.4.0)
-  - Automatic migration execution on startup
-  - Rollback support on errors
+  - Migrations run on startup **only when the database is new** (see Known Defects)
+  - On failure the connection is rolled back, but SQLite DDL is not fully transactional here, so a partially applied migration may not be undone
 
 ### 2. Database Schema ✅
 
@@ -80,7 +80,6 @@ Updated `backend/app/main.py`:
 - Enhanced `/api/diagnostics` to report:
   - Database path
   - Schema version
-  - Persistence status
 
 ### 5. Testing ✅
 
@@ -132,8 +131,8 @@ Updated `backend/app/main.py`:
 - ✅ All existing API endpoints functional
 - ✅ Existing tests all passing
 - ✅ No changes to public schemas
-- ✅ Database entirely optional for existing retrieval functionality
-- ✅ Live API calls still work (independent of DB)
+- ⚠️ The API now calls `init_db()` at startup, so the database path must be writable or startup fails. Retrieval itself does not read or write the database.
+- ✅ Live API calls still work
 
 ## What This Enables
 
@@ -170,6 +169,24 @@ Updated `backend/app/main.py`:
 4. **Limited query optimization** - SQLite is acceptable for research scale
 5. **No multi-database support** - hardcoded to SQLite (by design)
 
+## Known Defects (verified 2026-12-16 against a temporary database)
+
+1. **`init_db()` returns early on an existing database.** Migrations added later are never applied to it. Verified: a probe migration 0.5.0 registered after the initial init stayed unapplied, and the version remained 0.4.0.
+2. **Migration versions are sorted as strings.** `"0.10.0"` sorts before `"0.2.0"`.
+3. **`AuthorDAL.create_or_get` merges authors on exact name when ORCID is absent.** Two different people named "Wei Zhang" become one node, which violates the entity-resolution requirement.
+4. `PaperDAL.create` performs no deduplication itself. A repeated URL or DOI raises `IntegrityError`. Paper IDs are random UUIDs rather than stable identifiers (DOI, arXiv ID, PMID).
+5. `get_schema_version` is defined in both `connection.py` and `migrations.py`.
+6. The `temp_db` test fixture sets `NEURIR_DB_PATH` and never restores it.
+7. `.env.example` does not document `NEURIR_DB_PATH`.
+
+## Schema gaps Phase 2 must address
+
+- Missing relationships: no `cites`, `affiliated_with`, `RELATED_TO`, `EXTENDS` or `BUILDS_ON` tables, and no generic typed-edge table with provenance.
+- Missing identifiers: no `arxiv_id` or `pmid` columns. Concepts and methodologies match labels case-sensitively and have no normalised key.
+- No unknown/missing state: absent information cannot be distinguished from a negative.
+- Extraction storage is one text field per attribute, with a single `evidence_snippets` JSON blob. There is no per-claim evidence record (paper, source URL, span, method, support status).
+- `experiments` does not record dataset version, model version or hardware, all of which the Phase 6 spec requires.
+
 ## Files Modified/Created
 
 **Created:**
@@ -180,6 +197,7 @@ Updated `backend/app/main.py`:
 - `backend/tests/conftest.py`
 - `backend/tests/test_database.py`
 - `PHASE_1_COMPLETION.md` (this file)
+- `PHASE_0_AUDIT.md` (recreated during repository recovery; the original was lost before it was committed)
 
 **Modified:**
 - `backend/app/main.py` - Added database initialization
@@ -204,14 +222,10 @@ The database foundation is in place. Phase 2 will implement:
 
 ## Git Status
 
-```
-Branch: feature/neurir-2.0-research-intelligence
-Base: main (2ba69ef)
-Commits: 1 (058049e - Phase 1 database infrastructure)
-Uncommitted: None
-Ready to push: Yes
-```
+- Branch: `feature/neurir-2.0-research-intelligence`, based on `main` (`2ba69ef`).
+- Phase 1 code commit: `058049e`. Documentation commits: `e2ef981`, `80783a4`, and the recovery cleanup commit.
+- Permanent repository: `~/Desktop/NeurIR/neurir/`. Git history was recovered there from the original working copy.
 
 ---
 
-**Phase 1 Status:** ✅ COMPLETE & TESTED
+**Phase 1 Status:** Implemented and tested (14/14 tests pass). Known defects 1–3 must be fixed before Phase 2 builds on this layer.
