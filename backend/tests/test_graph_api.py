@@ -69,7 +69,7 @@ def test_existing_endpoints_still_work(client):
     assert lab.status_code == 200 and lab.json()["candidate_count"] == 4
     assert client.post("/api/similar", json={"text": "graph neural networks for molecule retrieval"}).status_code == 200
     diag = client.get("/api/diagnostics").json()
-    assert diag["database"]["schema_version"] == "0.7.0"
+    assert diag["database"]["schema_version"] == "0.8.0"
 
 
 def test_search_reports_failed_sources_and_502_when_all_fail(client, monkeypatch):

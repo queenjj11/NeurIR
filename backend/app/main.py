@@ -8,6 +8,7 @@ from .retrieval import rerank, compare_rankers
 from .metrics import record, snapshot
 from .database import init_db, get_db_path
 from .graph.api import router as graph_router
+from .adaptive.api import router as adaptive_router
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("neurir")
@@ -24,6 +25,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="NeurIR API", version="2.0.0", description="Hybrid scientific literature retrieval API with knowledge graph, research intelligence and self-evaluation.", lifespan=lifespan)
 app.include_router(graph_router)
+app.include_router(adaptive_router)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=False, allow_methods=["GET","POST"], allow_headers=["*"])
 
 @app.get("/health")

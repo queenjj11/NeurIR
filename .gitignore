@@ -26,3 +26,9 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 backend/data/
+
+# Benchmark downloads, metadata caches and embedding caches (regenerate with eval/benchmark/*.py)
+eval/data/
+# Local model weights and training outputs
+models/
+.venv-*/

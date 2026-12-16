@@ -631,6 +631,21 @@ def _knowledge_graph(conn: sqlite3.Connection) -> None:
     """)
 
 
+@migration("0.8.0")
+def _embedding_cache(conn: sqlite3.Connection) -> None:
+    """Persistent bi-encoder vectors keyed by model and text hash (Phase 3 dense retrieval)."""
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS embedding_cache (
+            model_id TEXT NOT NULL,
+            text_hash TEXT NOT NULL,
+            dimension INTEGER NOT NULL CHECK (dimension > 0),
+            vector BLOB NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (model_id, text_hash)
+        )
+    """)
+
+
 def _ensure_tracking_table(conn: sqlite3.Connection) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS _migrations (

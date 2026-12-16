@@ -1,6 +1,9 @@
-# OPTIONAL NEURAL DEPENDENCIES — DO NOT INSTALL ON PYTHON 3.15.
-# SentenceTransformers requires PyTorch/Transformers wheels compatible with your Python version.
-# On Python 3.15, this stack may not have compatible Windows wheels yet.
-# The base NeurIR app and Neural Ranking Lab work without this file; neural scores will
-# be marked unavailable instead of being fabricated or shown as zero.
-# For a supported environment, see README.md before enabling these optional models.
+# OPTIONAL NEURAL DEPENDENCIES for dense retrieval and cross-encoder reranking.
+# Install into a separate virtual environment (models and PyTorch need several GB):
+#   python -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt -r backend/requirements-neural.txt
+# PyTorch must have wheels for your Python version (check https://pytorch.org first;
+# do not use Python 3.15 until wheels exist). Without these packages the app still
+# works: the adaptive pipeline records "dense_unavailable"/"rerank_unavailable" and
+# falls back to BM25F; no neural score is ever fabricated.
+# Verified 2026-12-16: Python 3.12.7, torch 2.14.0, transformers 5.27.1, sentence-transformers 5.7.0 (CPU, Apple M3).
+sentence-transformers>=5.0,<6

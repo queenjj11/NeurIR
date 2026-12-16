@@ -30,4 +30,4 @@ def test_graph_data_survives_api_restarts(temp_db):
         assert client.get("/api/diagnostics").json()["database"]["path"] == temp_db
     assert after == before and after["nodes"]["paper"] == 2 and after["total_edges"] == 2
     assert init_db(temp_db) == []
-    assert get_schema_version(temp_db) == "0.7.0"
+    assert get_schema_version(temp_db) == "0.8.0"
