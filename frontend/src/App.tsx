@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+
+// Loaded on first use so the graph library does not slow down the search page.
+const KnowledgeGraph = lazy(() => import('./graph/KnowledgeGraph'));
 
 type Paper = {id:string; title:string; abstract:string; authors:string[]; year:number|null; venue:string; source:'arXiv'|'Europe PMC'|'Crossref'; url:string; doi?:string|null; citation_count?:number|null; score:number; lexical_score:number|null; dense_score:number|null; cross_encoder_score?:number|null; rrf_score:number|null; score_components?:any; rank_details?:any; evidence:string};
 type Response = {query:string; total:number; papers:Paper[]; elapsed_ms:number; mode:string; note?:string|null; diagnostics?:any};
@@ -14,7 +17,7 @@ export default function App() {
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState('');
   const [metrics,setMetrics] = useState<any>(null);
-  const [tab,setTab] = useState<'search'|'similar'|'lab'|'efficiency'|'system'>('search');
+  const [tab,setTab] = useState<'search'|'similar'|'lab'|'graph'|'efficiency'|'system'>('search');
   const [labData,setLabData] = useState<any>(null);
   const [labLoading,setLabLoading] = useState(false);
   const [paperText,setPaperText] = useState('');
@@ -72,6 +75,7 @@ export default function App() {
           <button className={tab==='search'?'active':''} onClick={()=>{setTab('search');setShowSaved(false)}}>Literature search</button>
           <button className={tab==='similar'?'active':''} onClick={()=>setTab('similar')}>Find similar papers</button>
           <button className={tab==='lab'?'active':''} onClick={()=>{setTab('lab');setShowSaved(false)}}>Neural ranking lab</button>
+          <button className={tab==='graph'?'active':''} onClick={()=>{setTab('graph');setShowSaved(false)}}>Knowledge graph</button>
           <button className={tab==='efficiency'?'active':''} onClick={()=>setTab('efficiency')}>Efficiency report</button>
           <button className={tab==='system'?'active':''} onClick={()=>setTab('system')}>System & evaluation</button>
         </div>
@@ -94,6 +98,7 @@ export default function App() {
       {tab==='similar' && <section className="search-panel similar-panel"><label className="search-label" htmlFor="papertext">PASTE A PAPER TITLE OR ABSTRACT</label><textarea id="papertext" value={paperText} onChange={e=>setPaperText(e.target.value)} placeholder="Paste a paper title, abstract, or a short description of the research you want to explore..." /><div className="panel-bottom"><span>NeurIR extracts a compact research query and searches three public scholarly sources.</span><button className="search-button" onClick={runSimilar} disabled={loading}>{loading?'Finding papers':'Find similar papers'} <span>↗</span></button></div></section>}
 
       {tab==='lab' && <RankingLab query={query} setQuery={setQuery} source={source} setSource={setSource} yearFrom={yearFrom} setYearFrom={setYearFrom} yearTo={yearTo} setYearTo={setYearTo} runLab={runLab} loading={labLoading} data={labData} />}
+      {tab==='graph' && <Suspense fallback={<div className="loading-line"><span></span>Loading the graph explorer…</div>}><KnowledgeGraph /></Suspense>}
       {tab==='system' && <SystemPanel />}
       {tab==='efficiency' && <section className="metrics-panel"><div><span className="metric-label">RECORDED REQUESTS</span><strong>{metrics?.requests_recorded ?? '—'}</strong><p>Since API process start</p></div><div><span className="metric-label">P95 LATENCY</span><strong>{metrics?`${metrics.latency_ms.p95} ms`:'—'}</strong><p>Observed request wall time</p></div><div><span className="metric-label">ESTIMATED ENERGY</span><strong>{metrics?`${metrics.estimated_wh_total} Wh`:'—'}</strong><p>Configured CPU power model</p></div><div><span className="metric-label">ESTIMATED CARBON</span><strong>{metrics?`${metrics.estimated_gco2_total} g`:'—'}</strong><p>Regional factor assumption</p></div><p className="metric-disclaimer">These are engineering estimates based on a constant CPU-watt assumption, not hardware-metered measurements. Use RAPL or CodeCarbon and a documented protocol before publishing sustainability claims.</p><button className="outline-button" onClick={()=>fetch(`${API}/api/metrics`).then(r=>r.json()).then(setMetrics)}>Refresh report</button></section>}
 
