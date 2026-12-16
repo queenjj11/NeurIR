@@ -1,0 +1,11 @@
+# Keep local databases, caches and tests out of the image.
+data/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.py[cod]
+.pytest_cache/
+tests/
+.env
+.env.*

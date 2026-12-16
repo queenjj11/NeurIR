@@ -8,11 +8,14 @@ from pathlib import Path
 
 log = logging.getLogger("neurir.db")
 
-DEFAULT_DB_PATH = "neurir_research.db"
+# <backend>/data/neurir_research.db, resolved from this file rather than the
+# working directory, so every way of starting the API uses the same file
+# (in the Docker image this is /app/data, where the volume is mounted).
+DEFAULT_DB_PATH = str(Path(__file__).resolve().parents[2] / "data" / "neurir_research.db")
 
 
 def get_db_path() -> str:
-    return os.getenv("NEURIR_DB_PATH", DEFAULT_DB_PATH)
+    return os.getenv("NEURIR_DB_PATH") or DEFAULT_DB_PATH
 
 
 def connect(db_path: str | None = None, *, autocommit: bool = False) -> sqlite3.Connection:

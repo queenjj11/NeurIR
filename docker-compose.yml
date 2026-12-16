@@ -5,6 +5,10 @@ services:
       NEURIR_CPU_WATTS: ${NEURIR_CPU_WATTS:-35}
       NEURIR_GRID_GCO2_PER_KWH: ${NEURIR_GRID_GCO2_PER_KWH:-450}
       NEURIR_DENSE_ENABLED: ${NEURIR_DENSE_ENABLED:-false}
+      # Fixed path inside the named volume; migrations run on every start.
+      NEURIR_DB_PATH: /app/data/neurir_research.db
+    volumes:
+      - neurir-data:/app/data
     ports:
       - "8000:8000"
   web:
@@ -15,3 +19,7 @@ services:
       - "5173:5173"
     depends_on:
       - api
+
+volumes:
+  # Survives `docker compose down` and image rebuilds; removed only by `docker compose down -v`.
+  neurir-data:
