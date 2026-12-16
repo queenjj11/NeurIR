@@ -33,3 +33,26 @@ For every comparison, record query-set version, qrels version, date, source cove
 ## 5. Suggested public benchmark
 
 Use [BEIR](https://github.com/beir-cellar/beir) for standardized out-of-domain retrieval evaluation. For a scientific-literature-specific report, complement it with a small manually judged set from the intended domain. Benchmark labels and dataset licenses must be preserved and cited.
+
+## 6. Phase 3 benchmark (BEIR SciFact / NFCorpus)
+
+`eval/benchmark/` runs seven retrieval systems over a full public corpus with the dataset's
+own relevance judgments. Nothing is labelled by NeurIR.
+
+```bash
+python eval/benchmark/datasets.py download scifact        # sha256-checked, into eval/data/ (git-ignored)
+python eval/benchmark/datasets.py download nfcorpus
+python eval/benchmark/datasets.py metadata scifact        # real S2 + Europe PMC metadata, only for adaptive_kg
+.venv/bin/python eval/benchmark/run_benchmark.py --dataset scifact --split test
+.venv/bin/python eval/benchmark/run_benchmark.py --dataset nfcorpus --split test \
+    --systems original_lexical,bm25f,dense,hybrid,hybrid_rerank,adaptive
+```
+
+- Metrics come from `backend/app/adaptive/evaluation.py`: nDCG@10/100 (trec_eval linear gain), Recall@K,
+  P@K, MRR@10, MAP@100. Significance uses a paired randomisation test (10,000 permutations, seed 42),
+  and confidence intervals use a 95% bootstrap.
+- Summaries go to `eval/results/<dataset>-<split>[-tag].json` and `.md`. Each records model IDs and
+  revisions, seeds, depths, the environment and dataset checksums. Run files (`eval/data/runs/`) are not committed.
+- The dense model was chosen on the SciFact **train** split (`eval/results/scifact-train-modelsel-*`),
+  so the test split was not used for selection.
+- Latency is per query on CPU (Apple M3). It excludes one-off corpus encoding, which is reported separately.
