@@ -151,7 +151,13 @@ def test_upgrade_preserves_existing_data(temp_db, monkeypatch):
     init_db(temp_db)
     with get_db(temp_db) as conn:
         assert conn.execute("SELECT title FROM papers WHERE id = 'p1'").fetchone()[0] == "Kept paper"
-        assert conn.execute("SELECT author_id FROM authored_by WHERE paper_id = 'p1'").fetchone()[0] == "a1"
+        edge = conn.execute(
+            "SELECT e.src_id, e.dst_id, json_extract(e.attributes, '$.position'), v.source, v.evidence_type "
+            "FROM graph_edges e JOIN graph_edge_evidence v ON v.edge_id = e.id WHERE e.edge_type = 'AUTHORED_BY'"
+        ).fetchone()
+        assert tuple(edge) == ("paper:p1", "author:a1", 1, "legacy", "legacy")
+        assert "authored_by" not in {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        assert [tuple(r) for r in conn.execute("SELECT scheme, value FROM paper_identifiers WHERE paper_id = 'p1'")] == [("url", "https://arxiv.org/abs/1")]
         rows = {r["id"]: r for r in conn.execute("SELECT id, name, orcid, normalized_name, identity_status FROM authors")}
         assert rows["a1"]["name"] == "José Núñez"
         assert rows["a1"]["orcid"] == "0000-0002-1825-0097"
@@ -170,7 +176,7 @@ def test_connections_enforce_foreign_keys_and_wal(temp_db):
     with get_db(temp_db) as conn:
         assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("INSERT INTO discusses (paper_id, concept_id) VALUES ('missing', 'missing')")
+            conn.execute("INSERT INTO paper_identifiers (scheme, value, paper_id) VALUES ('doi', '10.1/x', 'missing')")
 
 
 def test_schema_version_before_initialization(temp_db):
