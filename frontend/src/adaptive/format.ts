@@ -9,7 +9,7 @@ export const INTENT_LABEL: Record<Intent, string> = {
 export const STAGE_LABEL: Record<string, string> = {
   provider_fetch: 'Live sources', query_understanding: 'Understanding', expansion: 'Expansion',
   temporal_filter: 'Year filter', identifier_lookup: 'Identifier lookup', sparse_bm25f: 'BM25F',
-  dense_biencoder: 'Bi-encoder', graph_signals: 'Knowledge graph', fusion_weighted_rrf: 'Weighted RRF', fusion_combsum_minmax: 'Score fusion',
+  dense_biencoder: 'Bi-encoder', graph_signals: 'Knowledge graph', fusion_weighted_rrf: 'Weighted RRF', fusion_combsum_minmax: 'Score fusion', author_match: 'Author lookup',
   cross_encoder_rerank: 'Cross-encoder', title_match: 'Title lookup',
 };
 
@@ -26,7 +26,7 @@ export function rerankMove(r: Pick<Retrieval, 'rank'|'rank_before_rerank'>): str
 
 /** Short badges saying which retrieval lists produced a result. */
 export function sourceBadges(r: Pick<Retrieval, 'retrieved_by'|'identifier_match'|'graph_only'>): string[] {
-  const names: Record<string, string> = { sparse: 'lexical', dense: 'semantic', graph: 'graph', identifier: 'identifier', title_match: 'exact title' };
+  const names: Record<string, string> = { sparse: 'lexical', dense: 'semantic', graph: 'graph', identifier: 'identifier', title_match: 'exact title', author_match: 'author match' };
   const out = r.retrieved_by.filter(n => !n.startsWith('sparse_side')).map(n => names[n] ?? n);
   if (r.retrieved_by.some(n => n.startsWith('sparse_side'))) out.push('comparison side');
   return Array.from(new Set(out));

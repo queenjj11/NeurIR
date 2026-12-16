@@ -161,6 +161,7 @@ def build_engine(rerank_default: bool):
 def retrieval_eval(cases, engine):
     out = {}
     lat_by_strategy = collections.defaultdict(list)
+    routed = collections.defaultdict(list)  # end-to-end routing (includes the pipeline's title and author lookups)
     for system, mode in (("hybrid", "hybrid"), ("adaptive", "adaptive")):
         per_cat = collections.defaultdict(list)
         in_range = collections.defaultdict(list)
@@ -172,6 +173,8 @@ def retrieval_eval(cases, engine):
             ms = (time.perf_counter() - t) * 1000
             if mode == "adaptive":
                 lat_by_strategy[run.strategy.name].append(ms)
+                if c.get("expected_strategy"):
+                    routed[c["category"]].append(float(run.strategy.name == c["expected_strategy"]))
             ranked = [r.doc_id for r in run.results]
             tg = c["target_doc_ids"]
             if c["success"] == "rank1":
@@ -189,6 +192,8 @@ def retrieval_eval(cases, engine):
         out[system] = {k: {"n": len(v), "success": round(statistics.fmean(v), 4),
                            **({"top10_in_year_range": round(statistics.fmean(in_range[k]), 4)} if in_range.get(k) else {})}
                        for k, v in sorted(per_cat.items())}
+    out["pipeline_strategy_accuracy"] = {k: {"n": len(v), "accuracy": round(statistics.fmean(v), 4)}
+                                         for k, v in sorted(routed.items())}
     out["adaptive_latency_ms_by_strategy"] = {k: {"n": len(v), "p50": round(statistics.median(v), 1),
                                                   "p95": round(sorted(v)[max(0, int(0.95 * len(v)) - 1)], 1)}
                                               for k, v in sorted(lat_by_strategy.items())}
@@ -223,6 +228,10 @@ def render(res) -> str:
             if "top10_in_year_range" in r["adaptive"][k]:
                 extra = f" (top-10 in range: hybrid {r['hybrid'][k]['top10_in_year_range']:.2f}, adaptive {r['adaptive'][k]['top10_in_year_range']:.2f})"
             L.append(f"| {k} | {r['adaptive'][k]['n']} | {r['hybrid'][k]['success']:.3f} | {r['adaptive'][k]['success']:.3f}{extra} |")
+        if r.get("pipeline_strategy_accuracy"):
+            L += ["", "End-to-end strategy accuracy (the engine's chosen strategy, including the exact-title and "
+                  "author metadata lookups that the parse-only table above cannot see): " + "; ".join(
+                f"{k} {v['accuracy']:.3f} (n={v['n']})" for k, v in r["pipeline_strategy_accuracy"].items())]
         L += ["", "Adaptive latency by strategy (ms): " + "; ".join(
             f"{k} p50 {v['p50']} / p95 {v['p95']} (n={v['n']})" for k, v in r["adaptive_latency_ms_by_strategy"].items())]
     L += ["", "## Misrouted cases (first 25)", ""]

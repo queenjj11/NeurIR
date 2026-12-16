@@ -275,3 +275,18 @@ def test_minmax_combsum_fusion():
     run = RetrievalEngine(docs, encoder=HashingEncoder()).run("alpha", mode="hybrid", fusion="combsum_minmax", limit=3)
     assert any(s.name == "fusion_combsum_minmax" for s in run.stages)
     assert all(r.score_type == "combsum_minmax" for r in run.results)
+
+
+def test_author_lookup_promotes_the_authors_papers():
+    docs = [Document(id="a1", title="Stem cell reprogramming", abstract="Pluripotency factors.", authors=["R. Jaenisch", "K. Hochedlinger"], year=2006),
+            Document(id="a2", title="Chromatin and imprinting", abstract="DNA methylation.", authors=["Rudolf Jaenisch"], year=2010),
+            Document(id="a3", title="Reprogramming review", abstract="Pluripotency factors and stem cell reprogramming.", authors=["S. Yamanaka"], year=2012),
+            Document(id="a4", title="Unrelated", abstract="Soil.", authors=["T. Jaenisch"], year=2015)]
+    e = RetrievalEngine(docs, encoder=HashingEncoder())
+    run = e.run("papers by R. Jaenisch", mode="adaptive", limit=4)
+    assert [r.doc_id for r in run.results[:2]] == ["a2", "a1"]  # both R. Jaenisch papers, newest first; T. Jaenisch excluded
+    assert "author_match" in run.results[0].retrieved_by and "a4" not in [r.doc_id for r in run.results[:2]]
+    topic = e.run("Jaenisch et al. stem cell reprogramming", mode="adaptive", limit=4)
+    assert topic.results[0].doc_id == "a1"  # surname only: author list plus topic words
+    assert any(s.name == "author_match" for s in topic.stages)
+    assert not any(s.name == "author_match" for s in e.run("stem cell reprogramming", mode="adaptive").stages)

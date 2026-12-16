@@ -122,6 +122,18 @@ def title_key(text: Optional[str]) -> Optional[str]:
     return " ".join(words) if len(words) >= 4 else None
 
 
+def _name_tokens(name: str) -> list[str]:
+    return re.findall(r"[a-z]+", fold(name or ""))
+
+
+def author_keys(name: str) -> Optional[tuple[str, Optional[str]]]:
+    """(surname, first initial or None) of a person name such as "R. Jaenisch", "Geoffrey Hinton" or "Kazi"."""
+    toks = _name_tokens(name)
+    if not toks or len(toks[-1]) < 2:
+        return None
+    return toks[-1], (toks[0][0] if len(toks) > 1 else None)
+
+
 class RetrievalEngine:
     def __init__(self, documents: list[Document], *, encoder: Optional[Encoder] = None,
                  encoder_status: Optional[EncoderStatus] = None, reranker: Optional[CrossEncoderReranker] = None,
@@ -146,10 +158,28 @@ class RetrievalEngine:
         self.ann_status = "not_requested" if self.dense_index_kind == "exact" else "pending"
         self.pos_by_id = {d.id: i for i, d in enumerate(documents)}
         self.by_title: dict[str, list[int]] = {}
+        self.by_surname: dict[str, list[tuple[Optional[str], int]]] = {}
         for i, d in enumerate(documents):
             k = title_key(d.title)
             if k:
                 self.by_title.setdefault(k, []).append(i)
+            for a in d.authors or []:
+                ak = author_keys(a)
+                if ak:
+                    self.by_surname.setdefault(ak[0], []).append((ak[1], i))
+
+    def author_hits(self, names: list[str]) -> list[int]:
+        """Documents whose author list has the surname (and, when given, a matching first initial).
+        Ordered by number of requested authors matched, then most recent year, then corpus order."""
+        count: dict[int, int] = {}
+        for n in names:
+            ak = author_keys(n)
+            if not ak:
+                continue
+            for initial, i in self.by_surname.get(ak[0], []):
+                if ak[1] is None or initial == ak[1]:
+                    count[i] = count.get(i, 0) + 1
+        return sorted(count, key=lambda i: (-count[i], -(self.documents[i].year or 0), i))
 
     # -- lazily built components -------------------------------------------------
     def dense_index(self) -> Optional[DenseIndex]:
@@ -238,7 +268,12 @@ class RetrievalEngine:
             if title_hits:
                 strategy.weights["title_match"] = 2.0
                 strategy.rule = "query equals a stored paper title"
+            author_matches = self.author_hits(interp.authors) if interp.authors else []
+            if author_matches:
+                strategy.weights["author_match"] = 2.0
         else:
+            author_matches = []
+        if mode != "adaptive":
             strategy = Strategy(name=f"fixed:{mode}", rule="baseline mode requested", description=f"Fixed {mode} baseline.",
                                 **FIXED_STRATEGIES[mode])
         if rerank is not None:
@@ -304,6 +339,10 @@ class RetrievalEngine:
             rankings["title_match"] = [(key(i), 1.0) for i in title_hits if allowed is None or i in allowed]
             stages.append(StageTrace(name="title_match", executed=True, candidates=len(rankings["title_match"]),
                                      detail={"documents": [self.documents[i].id for i in title_hits]}))
+        if author_matches:
+            rankings["author_match"] = [(key(i), 1.0) for i in author_matches[:depth] if allowed is None or i in allowed]
+            stages.append(StageTrace(name="author_match", executed=True, candidates=len(rankings["author_match"]),
+                                     detail={"authors": interp.authors}))
 
         # Sparse ------------------------------------------------------------------------------
         sparse_all: dict[int, object] = {}
@@ -485,6 +524,8 @@ def _explain(r: RankedResult, docs: list[Document], by_node: dict) -> list[str]:
         out.append("Exact identifier match with the query.")
     if "title_match" in r.retrieved_by:
         out.append("Title equals the query exactly.")
+    if "author_match" in r.retrieved_by:
+        out.append("Author list includes the requested author.")
     if r.sparse and r.sparse.rank:
         fields = ", ".join(f"{f}: {', '.join(t[:4])}" for f, t in r.sparse_matches.items())
         out.append(f"Lexical (BM25F) rank {r.sparse.rank}, score {r.sparse.score:.2f}" + (f" — matched {fields}" if fields else "") + ".")
