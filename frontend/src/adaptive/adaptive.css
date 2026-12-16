@@ -37,3 +37,9 @@
 .ad-explain{margin:10px 0;padding-left:18px;font-size:13px;line-height:1.55}
 .mode-toggle{display:flex;align-items:center;gap:6px}
 @media (max-width:720px){.ad-row{gap:14px}.ad-pipeline li{flex-basis:45%}.ad-stage-table td:last-child{display:none}}
+.ad-summary{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;border:1px solid var(--line);background:#fbf8f1;padding:11px 16px;margin:0 0 12px;font-size:13px}
+.ad-summary b{font:10px var(--mono);letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);margin-right:6px;font-weight:400}
+.ad-summary small{display:block;color:var(--muted);font-size:11px}
+.ad-summary .on{color:var(--olive)}.ad-summary .off{color:var(--ink)}
+.ad-summary .ad-degraded{color:var(--rust);flex-basis:100%}
+.ad-tech .ad-pipeline{margin-top:12px}

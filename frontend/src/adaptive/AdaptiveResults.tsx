@@ -1,5 +1,5 @@
 import type { AdaptiveResponse, ResultPaper, Retrieval } from './types';
-import { INTENT_LABEL, STAGE_LABEL, formatScore, rerankMove, sourceBadges, stageSummary, strategyLabel } from './format';
+import { INTENT_LABEL, STAGE_LABEL, formatScore, rerankMove, runSummary, sourceBadges, stageSummary, strategyLabel } from './format';
 import './adaptive.css';
 
 interface Props {
@@ -42,7 +42,18 @@ export function QueryUnderstanding({ data }: { data: AdaptiveResponse }) {
       {s.expansion && x.expansions.length === 0 && <span className="ad-note">no safe expansion found</span>}
     </div>
     {i.ambiguity.length > 0 && <p className="ad-ambiguity">Note: {i.ambiguity.map(a => a.replace(/_/g, ' ').replace(':', ' ')).join('; ')}.</p>}
-    {data.fallbacks.length > 0 && <p className="ad-fallbacks" role="status">Fallbacks: {data.fallbacks.map(f => f.replace(/_/g, ' ')).join(' · ')}</p>}
+  </div>;
+}
+
+/** One line a non-specialist can read: what ran, what did not, how long it took, what degraded. */
+export function RunSummaryBar({ data }: { data: AdaptiveResponse }) {
+  const s = runSummary(data);
+  return <div className="ad-summary" role="status" aria-label="How this search ran">
+    <span><b>Strategy</b> {s.strategy}</span>
+    <span className={s.reranked.applied ? 'on' : 'off'} title={s.reranked.detail}><b>Reranking</b> {s.reranked.applied ? 'applied' : 'off'}<small>{s.reranked.detail}</small></span>
+    <span className={s.graph.used ? 'on' : 'off'} title={s.graph.detail}><b>Knowledge graph</b> {s.graph.used ? 'used' : 'not used'}<small>{s.graph.detail}</small></span>
+    <span><b>Time</b> {s.latencyMs >= 1000 ? `${(s.latencyMs / 1000).toFixed(1)} s` : `${Math.round(s.latencyMs)} ms`}</span>
+    {s.degraded.length > 0 && <span className="ad-degraded"><b>Degraded</b> {s.degraded.join('; ')}</span>}
   </div>;
 }
 
@@ -57,6 +68,7 @@ function TechnicalDetails({ data }: { data: AdaptiveResponse }) {
   const s = data.strategy;
   return <details className="ad-tech">
     <summary>Technical details: stages, weights, models and timings</summary>
+    <Pipeline data={data} />
     <div className="ad-tech-grid">
       <div><span className="ad-label">FUSION WEIGHTS</span><p>{Object.entries(s.weights).map(([k, v]) => `${k} ${v}`).join(' · ')} (RRF k = 60)</p></div>
       <div><span className="ad-label">DEPTHS</span><p>candidates {s.candidate_depth} per list · rerank top {s.rerank ? s.rerank_depth : 'off'}</p></div>
@@ -120,12 +132,12 @@ export default function AdaptiveResults({ data, isSaved, onToggleSave }: Props) 
       <h2>Research on “{data.query}”</h2>
       <p>{data.results.length} papers shown · {String(data.corpus.corpus ?? 0)} candidates · strategy {strategyLabel(data.strategy.name)}</p>
     </div></div>
+    <RunSummaryBar data={data} />
     <QueryUnderstanding data={data} />
-    <Pipeline data={data} />
     <TechnicalDetails data={data} />
     {data.results.length === 0 && <div className="empty-state">No papers matched. Try removing a year filter or broadening the query.</div>}
     <div className="paper-list">{data.results.map(({ paper, retrieval }) =>
       <ResultCard key={paper.id} paper={paper} r={retrieval} saved={isSaved(paper.id)} onToggle={() => onToggleSave(paper, retrieval)} />)}</div>
-    <div className="results-foot">Ranks come from weighted reciprocal rank fusion of lexical, semantic and knowledge-graph lists, then a cross-encoder where the strategy uses one. Scores are ranking signals, not probabilities.</div>
+    <div className="results-foot">Ranks come from weighted reciprocal rank fusion of lexical, semantic and knowledge-graph lists; a cross-encoder reorders the top results only where the strategy uses one. Scores are ranking signals, not probabilities.</div>
   </section>;
 }
