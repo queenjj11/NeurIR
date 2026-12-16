@@ -46,7 +46,9 @@ def test_adaptive_search_without_models_falls_back_honestly(client):
     assert r.status_code == 200, r.text
     body = r.json()
     assert "dense_unavailable:disabled_by_configuration" in body["fallbacks"]
-    assert "rerank_unavailable:disabled_by_configuration" in body["fallbacks"]
+    assert not any(f.startswith("rerank_unavailable") for f in body["fallbacks"])  # reranking is off by default
+    asked = client.get("/api/adaptive/search", params={"q": "graph neural networks applied to molecules", "rerank": True}).json()
+    assert "rerank_unavailable:disabled_by_configuration" in asked["fallbacks"]
     # Four provider records, two of which share DOI 10.1000/gnn.2022 → three documents; the placeholder record stays.
     assert body["corpus"]["live"] == 4 and body["corpus"]["live_duplicates"] == 1
     top = body["results"][0]
@@ -58,7 +60,8 @@ def test_adaptive_search_without_models_falls_back_honestly(client):
 
 def test_adaptive_search_with_models_and_graph(client, with_models):
     assert client.post("/api/graph/ingest/search", json={"query": "graph neural networks"}).status_code == 200
-    r = client.get("/api/adaptive/search", params={"q": "graph neural networks applied to molecules", "limit": 5})
+    r = client.get("/api/adaptive/search", params={"q": "graph neural networks applied to molecules", "limit": 5,
+                                                   "rerank": True})
     body = r.json()
     assert r.status_code == 200 and body["fallbacks"] == []
     assert body["corpus"]["live_matched_to_graph"] >= 1  # live records resolved to stored graph papers

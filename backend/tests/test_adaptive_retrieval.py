@@ -180,7 +180,8 @@ def test_fallbacks_when_models_missing():
     e = RetrievalEngine(docs())
     run = e.run("graph neural networks", mode="adaptive", graph=True)
     assert "dense_unavailable:not_configured" in run.fallbacks
-    assert "rerank_unavailable:not_configured" in run.fallbacks
+    assert not any(f.startswith("rerank_unavailable") for f in run.fallbacks)  # adaptive does not rerank by default
+    assert "rerank_unavailable:not_configured" in e.run("graph neural networks", mode="adaptive", rerank=True).fallbacks
     assert "graph_requested_but_no_graph_available" in run.fallbacks
     assert run.results[0].doc_id == "d1" and run.results[0].dense is None
     dense_only = e.run("graph neural networks", mode="dense")

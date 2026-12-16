@@ -1,5 +1,5 @@
 import type { AdaptiveResponse, ResultPaper, Retrieval } from './types';
-import { INTENT_LABEL, STAGE_LABEL, formatScore, rerankMove, runSummary, sourceBadges, stageSummary, strategyLabel } from './format';
+import { INTENT_LABEL, SCORE_TYPE_LABEL, STAGE_LABEL, formatScore, rerankMove, runSummary, sourceBadges, stageSummary, strategyLabel } from './format';
 import './adaptive.css';
 
 interface Props {
@@ -109,18 +109,18 @@ function ResultCard({ paper, r, saved, onToggle }: { paper: ResultPaper; r: Retr
       <details className="score-details"><summary>Why this rank</summary>
         <ul className="ad-explain">{r.explanation.map((e, k) => <li key={k}>{e}</li>)}</ul>
         <div className="score-grid">
-          <div><span>FINAL ({r.score_type === 'rrf' ? 'RRF' : 'CE LOGIT'})</span><strong>{formatScore(r.score, 4)}</strong></div>
+          <div><span>FINAL ({SCORE_TYPE_LABEL[r.score_type]})</span><strong>{formatScore(r.score, 4)}</strong></div>
           <div><span>LEXICAL BM25F</span><strong>{r.sparse ? `#${r.sparse.rank ?? '—'} · ${formatScore(r.sparse.score, 2)}` : 'not run'}</strong></div>
           <div><span>SEMANTIC COSINE</span><strong>{r.dense ? `#${r.dense.rank ?? '—'} · ${formatScore(r.dense.score)}` : 'unavailable'}</strong></div>
           <div><span>GRAPH SIGNAL</span><strong>{r.graph?.rank ? `#${r.graph.rank} · ${formatScore(r.graph.score, 2)}` : '—'}</strong></div>
-          <div><span>RRF SCORE</span><strong>{formatScore(r.rrf_score, 5)}</strong></div>
+          <div><span>FUSION SCORE</span><strong>{formatScore(r.rrf_score, 5)}</strong></div>
           <div><span>CROSS-ENCODER</span><strong>{r.rerank_score == null ? 'not reranked' : `${formatScore(r.rerank_score, 2)} (from #${r.rank_before_rerank})`}</strong></div>
         </div>
         <p className="ad-note">RRF contributions: {Object.entries(r.rrf_contributions).map(([k, c]) => `${k} #${c.rank} × ${c.weight} → ${c.contribution.toFixed(5)}`).join(' · ') || 'none'}</p>
       </details>
       <div className="paper-footer">{link && <a href={link} target="_blank" rel="noreferrer">Read at source ↗</a>}
         <button className={saved ? 'save-button saved' : 'save-button'} onClick={onToggle}>{saved ? 'Saved' : 'Save paper'}</button>
-        <span className="relevance">{r.score_type === 'rrf' ? `RRF ${r.rrf_score.toFixed(4)}` : `CE ${r.score.toFixed(2)}`}</span></div>
+        <span className="relevance">{r.score_type === 'cross_encoder_logit' ? `CE ${r.score.toFixed(2)}` : `${SCORE_TYPE_LABEL[r.score_type]} ${r.score.toFixed(4)}`}</span></div>
     </div>
   </article>;
 }

@@ -9,7 +9,7 @@ export const INTENT_LABEL: Record<Intent, string> = {
 export const STAGE_LABEL: Record<string, string> = {
   provider_fetch: 'Live sources', query_understanding: 'Understanding', expansion: 'Expansion',
   temporal_filter: 'Year filter', identifier_lookup: 'Identifier lookup', sparse_bm25f: 'BM25F',
-  dense_biencoder: 'Bi-encoder', graph_signals: 'Knowledge graph', fusion_weighted_rrf: 'Weighted RRF',
+  dense_biencoder: 'Bi-encoder', graph_signals: 'Knowledge graph', fusion_weighted_rrf: 'Weighted RRF', fusion_combsum_minmax: 'Score fusion',
   cross_encoder_rerank: 'Cross-encoder', title_match: 'Title lookup',
 };
 
@@ -84,3 +84,7 @@ export function runSummary(data: Pick<AdaptiveResponse, 'strategy' | 'stages' | 
     degraded: Array.from(new Set(data.fallbacks.map(describeFallback))),
   };
 }
+
+export const SCORE_TYPE_LABEL: Record<string, string> = {
+  rrf: 'RRF', combsum_minmax: 'FUSED', cross_encoder_logit: 'CE LOGIT', interpolated: 'CE+FUSED',
+};

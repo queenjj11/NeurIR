@@ -240,3 +240,38 @@ def test_engine_falls_back_to_exact_without_ann_library(monkeypatch):
     auto = RetrievalEngine(docs, encoder=HashingEncoder(), dense_index_kind="auto")
     auto.dense_index()
     assert auto.ann_status.startswith("exact_below_")
+
+
+# --- Phase 3.1 frozen defaults: no default reranking, optional interp rerank and CombSUM fusion -------------
+def test_adaptive_strategies_do_not_rerank_by_default():
+    for q in ("graph neural networks", "what is attention in transformers?", "BERT vs GPT for classification",
+              "papers by Geoffrey Hinton", "ResNet on ImageNet", "doi:10.1000/x"):
+        assert select_strategy(interpret(q, reference_year=2026)).rerank is False, q
+
+
+def test_interp_rerank_mixes_logit_and_fused_score():
+    docs = [Document(id=f"d{i}", title=f"T{i}", abstract="shared words alpha beta") for i in range(4)]
+    rr = FixedReranker({"T0": 1.0, "T1": 3.0, "T2": 3.0, "T3": -2.0})
+    e = RetrievalEngine(docs, encoder=HashingEncoder(), reranker=rr)
+    base = [r.doc_id for r in e.run("alpha beta", mode="hybrid", limit=4).results]
+    zero = e.run("alpha beta", mode="hybrid_rerank", rerank_method="interp", rerank_alpha=0.0, limit=4)
+    assert [r.doc_id for r in zero.results] == base  # alpha 0 keeps the fused order
+    one = e.run("alpha beta", mode="hybrid_rerank", rerank_method="interp", rerank_alpha=1.0, limit=4)
+    assert one.results[-1].doc_id == "d3" and all(r.score_type == "interpolated" for r in one.results)
+    assert all(r.rerank_score is not None for r in one.results)  # the raw logit stays visible
+    st = next(s for s in one.stages if s.name == "cross_encoder_rerank")
+    assert st.detail["method"] == "interp" and st.detail["alpha"] == 1.0
+
+
+def test_minmax_combsum_fusion():
+    from app.adaptive.fusion import minmax_combsum
+    out = minmax_combsum({"sparse": [("a", 10.0), ("b", 5.0), ("c", 0.0)], "dense": [("c", 0.9), ("b", 0.8), ("a", 0.1)]},
+                         {"sparse": 1.0, "dense": 1.0})
+    scores = {it.key: round(it.score, 4) for it in out}
+    assert scores == {"a": 1.0, "b": round(0.5 + 0.7 / 0.8, 4), "c": 1.0}
+    assert out[0].key == "b"
+    assert [it.key for it in out[1:]] == ["a", "c"]  # tie → best single rank, then key
+    docs = [Document(id=f"p{i}", title=f"paper {i}", abstract="alpha beta" if i % 2 else "gamma") for i in range(10)]
+    run = RetrievalEngine(docs, encoder=HashingEncoder()).run("alpha", mode="hybrid", fusion="combsum_minmax", limit=3)
+    assert any(s.name == "fusion_combsum_minmax" for s in run.stages)
+    assert all(r.score_type == "combsum_minmax" for r in run.results)

@@ -40,11 +40,17 @@ from app.adaptive.pipeline import RetrievalEngine  # noqa: E402
 from app.adaptive.rerank import load_reranker  # noqa: E402
 from app.adaptive.sparse import DEFAULT_FIELD_WEIGHTS  # noqa: E402
 from app.adaptive.text import ANALYZER_VERSION  # noqa: E402
+from app.adaptive.understanding import UNDERSTANDING_VERSION  # noqa: E402
 from app.adaptive.vocabulary import VOCABULARY_VERSION  # noqa: E402
 
 DATA = ROOT / "eval" / "data"
 RESULTS = ROOT / "eval" / "results"
-ALL_SYSTEMS = ["original_lexical", "bm25f", "dense", "hybrid", "hybrid_rerank", "adaptive", "adaptive_kg"]
+ALL_SYSTEMS = ["original_lexical", "bm25f", "dense", "hybrid", "hybrid_combsum", "hybrid_rerank", "hybrid_rerank_best",
+               "adaptive", "adaptive_kg"]
+# Frozen from validation only (eval/results/phase3_1-validation.md, SciFact train + NFCorpus dev) before any
+# Phase 3.1 test-set run; recorded in eval/results/phase3_1-frozen.json.
+BEST_RERANK = {"model": "cross-encoder/ms-marco-MiniLM-L-12-v2", "method": "interp", "alpha": 0.25, "depth": 50}
+CE_SYSTEMS = ("hybrid_rerank", "hybrid_rerank_best")
 SEED = 42
 
 
@@ -180,7 +186,7 @@ def main(argv=None):
     ap.add_argument("--split", default="test")
     ap.add_argument("--systems", default=",".join(ALL_SYSTEMS))
     ap.add_argument("--dense-model", default=None, help="default: NEURIR_ADAPTIVE_EMBEDDING_MODEL or BAAI/bge-small-en-v1.5")
-    ap.add_argument("--cross-encoder", default=None)
+    ap.add_argument("--cross-encoder", default=None, help="model for hybrid_rerank (Phase 3 replace reranking)")
     ap.add_argument("--rerank-depth", type=int, default=50)
     ap.add_argument("--depth", type=int, default=100, help="ranked list length scored (Recall@100, MAP@100)")
     ap.add_argument("--max-queries", type=int, default=None)
@@ -201,11 +207,12 @@ def main(argv=None):
         queries = dict(list(queries.items())[:args.max_queries])
     print(f"{args.dataset}/{args.split}: {len(docs)} documents, {len(queries)} judged queries", flush=True)
 
-    need_dense = any(s in systems for s in ("dense", "hybrid", "hybrid_rerank", "adaptive", "adaptive_kg"))
-    need_ce = any(s in systems for s in ("hybrid_rerank", "adaptive", "adaptive_kg"))
+    need_dense = any(s in systems for s in ("dense", "hybrid", "hybrid_combsum", *CE_SYSTEMS, "adaptive", "adaptive_kg"))
     encoder, enc_status = load_encoder(model=args.dense_model, device=args.device) if need_dense else (None, None)
-    reranker, rr_status = load_reranker(model=args.cross_encoder, device=args.device) if need_ce else (None, None)
-    for label, st in (("dense", enc_status), ("cross-encoder", rr_status)):
+    reranker, rr_status = load_reranker(model=args.cross_encoder, device=args.device) if "hybrid_rerank" in systems else (None, None)
+    best_rr, best_status = (load_reranker(model=BEST_RERANK["model"], device=args.device)
+                            if "hybrid_rerank_best" in systems else (None, None))
+    for label, st in (("dense", enc_status), ("cross-encoder", rr_status), ("best cross-encoder", best_status)):
         if st is not None and not st.available:
             raise SystemExit(f"{label} model unavailable: {st.status}. Install backend/requirements-neural.txt.")
 
@@ -236,13 +243,23 @@ def main(argv=None):
             kg_engine._dense = engine._dense  # identical documents and model: reuse the index
             graph_info = {"path": str(Path(gpath).relative_to(ROOT)), "stats": gstats, "documents_mapped": mapped}
 
+    best_engine = None
+    if best_rr is not None:
+        best_engine = RetrievalEngine(docs, encoder=encoder, encoder_status=enc_status, reranker=best_rr,
+                                      reranker_status=best_status, embedding_cache=cache)
+        best_engine._dense = engine._dense
     runners = {}
     if "original_lexical" in systems:
         runners["original_lexical"] = (original_lexical_runner(docs), None)
-    for name, mode in (("bm25f", "sparse"), ("dense", "dense"), ("hybrid", "hybrid"), ("hybrid_rerank", "hybrid_rerank"),
-                       ("adaptive", "adaptive")):
+    for name, mode in (("bm25f", "sparse"), ("dense", "dense"), ("hybrid", "hybrid"), ("hybrid_combsum", "hybrid"),
+                       ("hybrid_rerank", "hybrid_rerank"), ("adaptive", "adaptive")):
         if name in systems:
             runners[name] = (engine, mode)
+    if best_engine is not None:
+        runners["hybrid_rerank_best"] = (best_engine, "hybrid_rerank")
+    overrides = {"hybrid_combsum": {"fusion": "combsum_minmax"},
+                 "hybrid_rerank_best": {"rerank_method": BEST_RERANK["method"], "rerank_alpha": BEST_RERANK["alpha"],
+                                        "rerank_depth": BEST_RERANK["depth"]}}
     if kg_engine is not None:
         runners["adaptive_kg"] = (kg_engine, "adaptive")
 
@@ -259,8 +276,9 @@ def main(argv=None):
             if mode is None:
                 ranked = runner(text, args.depth)
             else:
+                kw = {"rerank_depth": args.rerank_depth, **overrides.get(name, {})}
                 run = runner.run(text, mode=mode, graph=(name == "adaptive_kg"), limit=args.depth,
-                                 rerank_depth=args.rerank_depth, apply_temporal_filter=False)
+                                 apply_temporal_filter=False, **kw)
                 ranked = [r.doc_id for r in run.results]
                 strategies[run.strategy.name] = strategies.get(run.strategy.name, 0) + 1
                 for f in run.fallbacks:
@@ -280,7 +298,7 @@ def main(argv=None):
 
     qids = list(queries)
     tests = {}
-    for base in ("bm25f", "hybrid_rerank", "adaptive"):
+    for base in ("bm25f", "hybrid", "hybrid_rerank", "adaptive"):
         if base not in per_system:
             continue
         b = [per_system[base]["per_query_ndcg@10"][q] for q in qids]
@@ -300,10 +318,15 @@ def main(argv=None):
         "dataset_sha256": hashlib.sha256(archive.read_bytes()).hexdigest() if archive.exists() else None,
         "settings": {"depth": args.depth, "rerank_depth": args.rerank_depth, "device": args.device,
                      "rrf_k": 60, "field_weights": DEFAULT_FIELD_WEIGHTS, "analyzer": ANALYZER_VERSION,
-                     "vocabulary": VOCABULARY_VERSION, "temporal_filter": "disabled (benchmark queries carry no dates)",
+                     "vocabulary": VOCABULARY_VERSION, "understanding": UNDERSTANDING_VERSION,
+                     "dense_index": "exact (NumPy matrix product); HNSW is optional and not used here",
+                     "adaptive_rerank_default": False, "best_rerank": BEST_RERANK,
+                     "hybrid_combsum": "min-max CombSUM of BM25F and dense top-100, weights 1:1",
+                     "temporal_filter": "disabled (benchmark queries carry no dates)",
                      "metric_conventions": "trec_eval: linear gain nDCG, unjudged = non-relevant, queries with ≥1 relevant doc"},
         "models": {"dense": enc_status.as_dict() if enc_status else None,
-                   "cross_encoder": rr_status.as_dict() if rr_status else None},
+                   "cross_encoder": rr_status.as_dict() if rr_status else None,
+                   "best_cross_encoder": best_status.as_dict() if best_status else None},
         "environment": versions(), "knowledge_graph": graph_info,
         "systems": per_system, "significance": {"test": "two-sided paired randomisation, 10,000 permutations, nDCG@10",
                                                 "comparisons": tests},

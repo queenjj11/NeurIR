@@ -21,7 +21,7 @@ from .ann import HnswIndex, ann_available
 from .dense import DenseIndex, EmbeddingCache, Encoder, EncoderStatus, embed_documents
 from .documents import Document
 from .expansion import ExpandedQuery, ExpansionConfig, expand
-from .fusion import RRF_K, weighted_rrf
+from .fusion import RRF_K, minmax_combsum, weighted_rrf
 from .graph_signals import GraphSignalProvider
 from .rerank import CrossEncoderReranker, RerankerStatus
 from .router import Strategy, select_strategy
@@ -31,6 +31,13 @@ from .understanding import QueryInterpretation, interpret
 
 ANN_MIN_DOCS = 50_000  # "auto" switches to HNSW from this corpus size (see PHASE_3_1_COMPLETION.md)
 Mode = Literal["adaptive", "sparse", "dense", "hybrid", "hybrid_rerank"]
+
+def _z(xs: list[float]) -> list[float]:
+    n = len(xs)
+    mu = sum(xs) / n
+    sd = (sum((x - mu) ** 2 for x in xs) / n) ** 0.5 or 1.0
+    return [(x - mu) / sd for x in xs]
+
 
 FIXED_STRATEGIES: dict[str, dict] = {
     "sparse": dict(weights={"sparse": 1.0}, rerank=False, expansion=False),
@@ -59,7 +66,7 @@ class RankedResult(BaseModel):
     doc_id: str
     rank: int
     score: float
-    score_type: Literal["cross_encoder_logit", "rrf"]
+    score_type: Literal["cross_encoder_logit", "interpolated", "rrf", "combsum_minmax"]
     rrf_score: float
     sparse: Optional[ListEvidence] = None
     sparse_matches: dict[str, list[str]] = Field(default_factory=dict)
@@ -196,6 +203,7 @@ class RetrievalEngine:
     # -- main entry point ---------------------------------------------------------------
     def run(self, query: str, *, mode: Mode = "adaptive", graph: bool = True, limit: int = 20,
             rerank: Optional[bool] = None, rerank_depth: Optional[int] = None,
+            rerank_method: Optional[str] = None, rerank_alpha: Optional[float] = None, fusion: Optional[str] = None,
             interpretation: Optional[QueryInterpretation] = None, reference_year: Optional[int] = None,
             apply_temporal_filter: bool = True) -> RetrievalRun:
         t_start = time.perf_counter()
@@ -237,6 +245,12 @@ class RetrievalEngine:
             strategy.rerank = rerank
         if rerank_depth is not None:
             strategy.rerank_depth = rerank_depth
+        if rerank_method is not None:
+            strategy.rerank_method = rerank_method
+        if rerank_alpha is not None:
+            strategy.rerank_alpha = rerank_alpha
+        if fusion is not None:
+            strategy.fusion = fusion
         if not apply_temporal_filter:
             strategy.year_from = strategy.year_to = None
         text_for_terms = interp.retrieval_text if mode == "adaptive" else query
@@ -383,14 +397,20 @@ class RetrievalEngine:
 
         # Fusion -----------------------------------------------------------------------------
         t = time.perf_counter()
-        fused = weighted_rrf(rankings, weights)
-        stages.append(StageTrace(name="fusion_weighted_rrf", executed=True, candidates=len(fused), ms=clock("fusion", t),
-                                 detail={"weights": weights, "k": RRF_K, "lists": {k: len(v) for k, v in rankings.items()}}))
+        if strategy.fusion == "combsum_minmax":
+            fused = minmax_combsum(rankings, weights)
+            stages.append(StageTrace(name="fusion_combsum_minmax", executed=True, candidates=len(fused), ms=clock("fusion", t),
+                                     detail={"weights": weights, "lists": {k: len(v) for k, v in rankings.items()}}))
+        else:
+            fused = weighted_rrf(rankings, weights)
+            stages.append(StageTrace(name="fusion_weighted_rrf", executed=True, candidates=len(fused), ms=clock("fusion", t),
+                                     detail={"weights": weights, "k": RRF_K, "lists": {k: len(v) for k, v in rankings.items()}}))
 
         # Rerank ---------------------------------------------------------------------------------
         order = [int(it.key) for it in fused]
         fused_by = {int(it.key): it for it in fused}
         rerank_scores: dict[int, float] = {}
+        mixed: dict[int, float] = {}
         before: dict[int, int] = {i: r for r, i in enumerate(order, 1)}
         if strategy.rerank:
             t = time.perf_counter()
@@ -402,12 +422,21 @@ class RetrievalEngine:
                 scores = self.reranker.score(expanded.original_text if mode == "adaptive" else query,
                                              [self.documents[i].dense_text() for i in head])
                 rerank_scores = dict(zip(head, scores))
-                head_sorted = sorted(head, key=lambda i: (-rerank_scores[i], before[i]))
+                if strategy.rerank_method == "interp":
+                    a = strategy.rerank_alpha
+                    zc, zf = _z([rerank_scores[i] for i in head]), _z([fused_by[i].score for i in head])
+                    mixed = {i: a * c + (1 - a) * f for i, c, f in zip(head, zc, zf)}
+                    head_sorted = sorted(head, key=lambda i: (-mixed[i], before[i]))
+                else:
+                    head_sorted = sorted(head, key=lambda i: (-rerank_scores[i], before[i]))
                 moved = sum(1 for r, i in enumerate(head_sorted, 1) if before[i] != r)
                 order = head_sorted + order[strategy.rerank_depth:]
                 stages.append(StageTrace(name="cross_encoder_rerank", executed=True, candidates=len(head),
                                          ms=clock("rerank", t), detail={"model": self.reranker.name, "moved": moved,
-                                                                        "depth": strategy.rerank_depth}))
+                                                                        "depth": strategy.rerank_depth,
+                                                                        "method": strategy.rerank_method,
+                                                                        **({"alpha": strategy.rerank_alpha}
+                                                                           if strategy.rerank_method == "interp" else {})}))
         else:
             stages.append(StageTrace(name="cross_encoder_rerank", executed=False, reason="disabled by strategy"))
 
@@ -420,8 +449,10 @@ class RetrievalEngine:
             sh = sparse_all.get(i)
             res = RankedResult(
                 doc_id=doc.id, rank=rank,
-                score=round(rerank_scores[i], 6) if i in rerank_scores else round(item.score, 7),
-                score_type="cross_encoder_logit" if i in rerank_scores else "rrf",
+                score=(round(mixed[i], 6) if i in mixed else round(rerank_scores[i], 6) if i in rerank_scores
+                       else round(item.score, 7)),
+                score_type=("interpolated" if i in mixed else "cross_encoder_logit" if i in rerank_scores
+                            else "combsum_minmax" if strategy.fusion == "combsum_minmax" else "rrf"),
                 rrf_score=round(item.score, 7),
                 sparse=ListEvidence(rank=sparse_rank.get(i), score=round(sh.score, 6) if sh else None,
                                     in_candidates="sparse" in lists) if "sparse" in weights else None,

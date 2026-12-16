@@ -23,7 +23,7 @@ export interface Expansion {
 export interface ListEvidence { rank: number|null; score: number|null; in_candidates: boolean }
 export interface GraphReason { signal: string; via?: string; via_node?: string; relation?: string; weight: number }
 export interface Retrieval {
-  doc_id: string; rank: number; score: number; score_type: 'cross_encoder_logit'|'rrf'; rrf_score: number;
+  doc_id: string; rank: number; score: number; score_type: 'cross_encoder_logit'|'interpolated'|'rrf'|'combsum_minmax'; rrf_score: number;
   sparse: ListEvidence|null; sparse_matches: Record<string,string[]>; dense: ListEvidence|null; identifier_match: boolean;
   graph: ListEvidence|null; graph_reasons: GraphReason[]; rerank_score: number|null; rank_before_rerank: number|null;
   retrieved_by: string[]; graph_only: boolean; explanation: string[]; missing_metadata: string[];

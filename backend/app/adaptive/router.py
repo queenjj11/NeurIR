@@ -27,8 +27,13 @@ class Strategy(BaseModel):
     weights: dict[str, float] = Field(description="Weighted-RRF list weights: sparse, dense, graph, identifier")
     graph_modes: list[GraphMode] = Field(default_factory=list)
     subqueries: list[str] = Field(default_factory=list, description="Extra sparse queries, e.g. each side of a comparison")
-    rerank: bool = True
+    rerank: bool = Field(False, description="Cross-encoder reranking. Off by default since Phase 3.1: no query category "
+                                            "showed a validated gain (eval/results/phase3_1-validation.md)")
+    rerank_method: Literal["replace", "interp"] = Field("replace", description="replace: order the head by the cross-encoder "
+                                                         "logit; interp: alpha·z(logit) + (1−alpha)·z(fused score)")
+    rerank_alpha: float = 0.25
     rerank_depth: int = 50
+    fusion: Literal["rrf", "combsum_minmax"] = "rrf"
     candidate_depth: int = 100
     year_from: Optional[int] = None
     year_to: Optional[int] = None
@@ -51,7 +56,7 @@ def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False)
         if graph_enabled:
             if modes:
                 weights["graph"] = GRAPH_WEIGHT_TARGETED
-            elif kw.get("rerank", True):  # background concept/citation proximity for open-ended strategies
+            elif kw.get("expansion", True):  # background concept/citation proximity for open-ended strategies
                 modes = ["concept", "citation"]
                 weights["graph"] = GRAPH_WEIGHT_BACKGROUND
         else:
@@ -64,19 +69,19 @@ def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False)
     if i.identifiers:
         return build("identifier_lookup", "query contains " + ", ".join(sorted(i.identifiers)),
                      "Exact identifier match first, then lexical matching; no expansion or reranking.",
-                     identifier_lookup=True, expansion=False, rerank=False,
+                     identifier_lookup=True, expansion=False,
                      weights={"identifier": 2.0, "sparse": 1.0, "dense": 0.5})
     if i.intent == "known_item":
         return build("known_item", "quoted or title-like query",
                      "Title-style query: lexical matching dominates; expansion would only add noise.",
-                     expansion=False, rerank=False, weights={"sparse": 1.0, "dense": 0.5})
+                     expansion=False, weights={"sparse": 1.0, "dense": 0.5})
     if i.intent == "citation":
         return build("citation", "citation or related-work cue",
                      "Hybrid retrieval, then citation neighbours of the top hits from the knowledge graph.",
                      graph_modes=["citation", "concept"])
     if i.intent == "comparative":
         return build("comparative", "comparison cue (vs, compared to, difference between)",
-                     "Hybrid retrieval with one extra sparse query per compared item, a deeper pool and reranking.",
+                     "Hybrid retrieval with one extra sparse query per compared item and a deeper pool.",
                      subqueries=i.comparison_targets[:3], candidate_depth=150, rerank_depth=80,
                      expansion_kinds=["acronym_long_form", "acronym_short_form", "method_alias"])
     if i.intent == "author":
@@ -89,10 +94,10 @@ def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False)
                      graph_modes=["entity_anchor"])
     if i.intent == "definition" or (i.is_question and i.specificity < 0.3) or "broad_query" in i.ambiguity:
         return build("semantic", "definition, broad or natural-language question",
-                     "Dense retrieval leads; lexical matching supports; light expansion; reranking.",
+                     "Dense retrieval leads; lexical matching supports; light expansion.",
                      weights={"dense": 1.0, "sparse": 0.5},
                      expansion_kinds=["acronym_long_form", "acronym_short_form", "synonym"])
     if i.specificity >= 0.3 or i.acronyms:
         return build("hybrid_technical", "specific technical terminology",
-                     "Sparse and dense weighted equally, full expansion, reranking.")
-    return build("hybrid_default", "no specific signal", "Sparse and dense weighted equally, reranking.")
+                     "Sparse and dense weighted equally, full expansion.")
+    return build("hybrid_default", "no specific signal", "Sparse and dense weighted equally.")

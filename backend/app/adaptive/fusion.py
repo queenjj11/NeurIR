@@ -35,3 +35,28 @@ def weighted_rrf(rankings: dict[str, list[tuple[str, float]]], weights: dict[str
             item.contributions[name] = {"rank": rank, "score": raw, "weight": w, "contribution": round(contrib, 7)}
     # Deterministic: ties broken by best single rank, then key.
     return sorted(items.values(), key=lambda it: (-it.score, min(c["rank"] for c in it.contributions.values()), it.key))
+
+
+def minmax_combsum(rankings: dict[str, list[tuple[str, float]]], weights: dict[str, float]) -> list[FusedItem]:
+    """Weighted CombSUM over per-list min-max normalised scores (Fox & Shaw 1994; Lee 1997).
+
+        fused(d) = Σ_lists w_l · (s_l(d) − min_l) / (max_l − min_l),   absent from a list → 0
+
+    Phase 3.1 validation (SciFact train, NFCorpus dev; eval/results/phase3_1-validation.md)
+    found it better than RRF for the two-list sparse+dense case. It is used only where that was
+    validated (the ``hybrid`` mode with fusion="combsum_minmax"); adaptive keeps RRF, because
+    graph, identifier and title lists have scores whose ranges were not validated.
+    """
+    items: dict[str, FusedItem] = {}
+    for name, ranked in rankings.items():
+        w = weights.get(name, 1.0)
+        if w <= 0 or not ranked:
+            continue
+        vals = [s for _, s in ranked]
+        lo, hi = min(vals), max(vals)
+        for rank, (key, raw) in enumerate(ranked, 1):
+            contrib = w * ((raw - lo) / (hi - lo) if hi > lo else 1.0)
+            item = items.setdefault(key, FusedItem(key, 0.0))
+            item.score += contrib
+            item.contributions[name] = {"rank": rank, "score": raw, "weight": w, "contribution": round(contrib, 7)}
+    return sorted(items.values(), key=lambda it: (-it.score, min(c["rank"] for c in it.contributions.values()), it.key))
