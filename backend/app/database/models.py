@@ -4,6 +4,9 @@ import sqlite3
 import uuid
 from typing import Optional
 import json
+from dataclasses import dataclass
+
+from .identity import comparison_key, normalize_orcid, validate_scheme
 
 def uuids() -> str:
     """Generate a UUID string."""
@@ -67,35 +70,129 @@ class PaperDAL:
         cursor.execute("SELECT COUNT(*) FROM papers")
         return cursor.fetchone()[0]
 
+@dataclass(frozen=True)
+class AuthorResolution:
+    author_id: str
+    matched_by: str  # "orcid", "identifier:<scheme>" or "new_record"
+    identity_status: str  # "resolved" (anchored by an identifier) or "unresolved" (name only)
+    possible_matches: tuple[str, ...]  # other authors flagged for review, never merged
+
+
 class AuthorDAL:
-    """Data access layer for authors."""
-    
+    """Author identity resolution.
+
+    Records are linked only through stable identifiers: ORCID first, then
+    source-specific identifiers namespaced by scheme. A name, even with a
+    matching affiliation, never links two records; it only flags them in
+    author_identity_candidates for later review. Nothing is ever merged.
+    """
+
     @staticmethod
-    def create_or_get(conn: sqlite3.Connection, name: str, orcid: Optional[str] = None) -> str:
-        """Create or get author by name/ORCID. Returns author ID."""
-        cursor = conn.cursor()
-        
-        # Try ORCID first
-        if orcid:
-            cursor.execute("SELECT id FROM authors WHERE orcid = ?", (orcid,))
-            row = cursor.fetchone()
+    def resolve(
+        conn: sqlite3.Connection,
+        name: str,
+        *,
+        source: str,
+        orcid: Optional[str] = None,
+        identifiers: Optional[dict[str, str]] = None,
+        affiliation: Optional[str] = None,
+        source_record_id: Optional[str] = None,
+        paper_id: Optional[str] = None,
+    ) -> AuthorResolution:
+        name = name.strip()
+        if not name:
+            raise ValueError("author name must not be empty")
+        new_orcid = normalize_orcid(orcid) if orcid else None
+        ids: list[tuple[str, str]] = [("orcid", new_orcid)] if new_orcid else []
+        for scheme, value in (identifiers or {}).items():
+            if validate_scheme(scheme) == "orcid":
+                raise ValueError("pass ORCID via the orcid argument so it is validated")
+            if value and value.strip():
+                ids.append((scheme, value.strip()))
+
+        owners: dict[tuple[str, str], str] = {}
+        for key in ids:
+            row = conn.execute(
+                "SELECT author_id FROM author_identifiers WHERE scheme = ? AND value = ?", key
+            ).fetchone()
             if row:
-                return row[0]
-        
-        # Try exact name match
-        cursor.execute("SELECT id FROM authors WHERE name = ?", (name,))
-        row = cursor.fetchone()
-        if row:
-            return row[0]
-        
-        # Create new
-        author_id = uuids()
-        cursor.execute("""
-            INSERT INTO authors (id, name, orcid, normalized_name)
-            VALUES (?, ?, ?, ?)
-        """, (author_id, name, orcid, name.lower()))
-        
-        return author_id
+                owners[key] = row[0]
+
+        author_id: Optional[str] = None
+        matched_by = "new_record"
+        if new_orcid and ("orcid", new_orcid) in owners:
+            author_id, matched_by = owners[("orcid", new_orcid)], "orcid"
+        else:
+            # An author already holding a different ORCID is a different person.
+            eligible: dict[str, str] = {}
+            for (scheme, _), owner in owners.items():
+                held = conn.execute("SELECT orcid FROM authors WHERE id = ?", (owner,)).fetchone()[0]
+                if not (new_orcid and held and held != new_orcid):
+                    eligible.setdefault(owner, scheme)
+            if len(eligible) == 1:
+                (author_id, scheme), = eligible.items()
+                matched_by = f"identifier:{scheme}"
+
+        flagged = {owner: "identifier_conflict" for owner in owners.values() if owner != author_id}
+
+        if author_id is None:
+            author_id = uuids()
+            conn.execute(
+                "INSERT INTO authors (id, name, orcid, normalized_name, identity_status) VALUES (?, ?, ?, ?, ?)",
+                (author_id, name, new_orcid, comparison_key(name), "resolved" if any(k not in owners for k in ids) else "unresolved"),
+            )
+            flagged.update(AuthorDAL._name_candidates(conn, author_id, name, new_orcid, affiliation))
+        else:
+            if new_orcid:
+                conn.execute("UPDATE authors SET orcid = ? WHERE id = ? AND orcid IS NULL", (new_orcid, author_id))
+            if ids:
+                conn.execute("UPDATE authors SET identity_status = 'resolved' WHERE id = ?", (author_id,))
+
+        for scheme, value in ids:
+            if (scheme, value) not in owners:
+                conn.execute(
+                    "INSERT INTO author_identifiers (scheme, value, author_id, source) VALUES (?, ?, ?, ?)",
+                    (scheme, value, author_id, source),
+                )
+        for other, reason in flagged.items():
+            a, b = sorted((author_id, other))
+            conn.execute(
+                "INSERT OR IGNORE INTO author_identity_candidates (author_id_a, author_id_b, reason) VALUES (?, ?, ?)",
+                (a, b, reason),
+            )
+        conn.execute(
+            """INSERT INTO author_provenance
+               (author_id, raw_name, source, source_record_id, paper_id, affiliation, matched_by)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (author_id, name, source, source_record_id, paper_id, affiliation, matched_by),
+        )
+        status = conn.execute("SELECT identity_status FROM authors WHERE id = ?", (author_id,)).fetchone()[0]
+        return AuthorResolution(author_id, matched_by, status, tuple(sorted(flagged)))
+
+    @staticmethod
+    def _name_candidates(
+        conn: sqlite3.Connection, author_id: str, name: str, orcid: Optional[str], affiliation: Optional[str]
+    ) -> dict[str, str]:
+        affiliation_key = comparison_key(affiliation) if affiliation else None
+        out: dict[str, str] = {}
+        rows = conn.execute(
+            "SELECT id, orcid FROM authors WHERE normalized_name = ? AND id != ?",
+            (comparison_key(name), author_id),
+        ).fetchall()
+        for row in rows:
+            if orcid and row["orcid"]:
+                continue  # two different ORCIDs: known to be different people
+            reason = "same_name"
+            if affiliation_key:
+                seen = conn.execute(
+                    "SELECT affiliation FROM author_provenance WHERE author_id = ? AND affiliation IS NOT NULL",
+                    (row["id"],),
+                ).fetchall()
+                if any(comparison_key(r[0]) == affiliation_key for r in seen):
+                    reason = "same_name_and_affiliation"
+            out[row["id"]] = reason
+        return out
+
 
 class ConceptDAL:
     """Data access layer for concepts."""

@@ -171,6 +171,8 @@ Updated `backend/app/main.py`:
 
 ## Known Defects (verified 2026-12-16 against a temporary database)
 
+> **Defects 1, 2, 3, 5, 6 and 7 were fixed in Phase 1.1.** See the Phase 1.1 section below. This list is kept as the record of what Phase 1 shipped.
+
 1. **`init_db()` returns early on an existing database.** Migrations added later are never applied to it. Verified: a probe migration 0.5.0 registered after the initial init stayed unapplied, and the version remained 0.4.0.
 2. **Migration versions are sorted as strings.** `"0.10.0"` sorts before `"0.2.0"`.
 3. **`AuthorDAL.create_or_get` merges authors on exact name when ORCID is absent.** Two different people named "Wei Zhang" become one node, which violates the entity-resolution requirement.
@@ -228,4 +230,27 @@ The database foundation is in place. Phase 2 will implement:
 
 ---
 
-**Phase 1 Status:** Implemented and tested (14/14 tests pass). Known defects 1–3 must be fixed before Phase 2 builds on this layer.
+## Phase 1.1 — Foundation hardening (2026-12-16)
+
+- **Migrations** (`database/migrations.py`)
+  - Every startup applies all pending migrations. Each one runs in its own `BEGIN IMMEDIATE` transaction together with its `_migrations` record, so a failure leaves no partial schema and no version record behind.
+  - Applied versions are re-checked inside the write lock, so concurrent starts cannot apply a migration twice.
+  - A migration that ends the transaction itself is rejected.
+  - A database carrying versions this build doesn't know about is refused.
+- **Versions**
+  - `MAJOR.MINOR.PATCH` versions are parsed and compared numerically, so `0.9.0 < 0.10.0 < 1.0.0`.
+  - Malformed or duplicate versions are rejected when they are registered.
+  - `get_schema_version` returns the numeric maximum.
+- **Authors** (migration 0.5.0 plus `AuthorDAL.resolve`)
+  - Records link only through identifiers: a checksum-validated ORCID first, then scheme-namespaced source identifiers. Names, even with a matching affiliation, are never used to link records.
+  - Same-name records and conflicting identifiers are written to `author_identity_candidates` with `status='unreviewed'`. Nothing is merged.
+  - Every observation is kept in `author_provenance` (raw name, source, source record ID, paper, affiliation, how it matched).
+  - `identity_status` is `resolved` when the author holds an identifier and `unresolved` when it is name-only.
+  - `create_or_get` was removed.
+  - Existing rows were backfilled: canonical ORCIDs, normalised names, and `legacy_import` provenance.
+- **Cleanup:** the duplicate `get_schema_version` and the unused destructive `reset_db` were removed. The `temp_db` fixture now uses `monkeypatch`, so it no longer leaks `NEURIR_DB_PATH`. `NEURIR_DB_PATH` is documented in `.env.example`.
+- **Frontend:** `src/vite-env.d.ts` was added, so `npm run build` (`tsc -b` followed by `vite build`) passes with strict mode unchanged.
+- **Tests:** 51 pass (5 database, 21 migration, 16 author-identity, 9 retrieval). Reintroducing each original defect makes at least one of these tests fail.
+- **Still open:** defect 4 (`PaperDAL` deduplication and stable paper IDs). Authors that were merged by name before 0.5.0 cannot be split, because the original records were not kept.
+
+**Phase 1 Status:** Implemented, hardened and tested (51/51 tests pass).

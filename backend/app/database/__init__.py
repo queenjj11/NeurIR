@@ -1,6 +1,6 @@
-"""Database layer for NeurIR 2.0 - SQLite-based persistence."""
+"""SQLite persistence for NeurIR."""
 
-from .connection import get_db, init_db, get_db_path
-from .migrations import run_migrations, get_schema_version
+from .connection import get_db, get_db_path
+from .migrations import get_schema_version, init_db, run_migrations
 
-__all__ = ["get_db", "init_db", "get_db_path", "run_migrations", "get_schema_version"]
+__all__ = ["get_db", "get_db_path", "get_schema_version", "init_db", "run_migrations"]

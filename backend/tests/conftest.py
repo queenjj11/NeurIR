@@ -1,16 +1,9 @@
-"""Pytest configuration and fixtures."""
-
 import pytest
-import tempfile
-import os
+
 
 @pytest.fixture
-def temp_db():
-    """Provide a temporary database for testing."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        db_path = os.path.join(tmpdir, "test.db")
-        os.environ["NEURIR_DB_PATH"] = db_path
-        yield db_path
-        # Cleanup
-        if os.path.exists(db_path):
-            os.remove(db_path)
+def temp_db(tmp_path, monkeypatch):
+    """Path to a throwaway database; NEURIR_DB_PATH points at it for this test only."""
+    db_path = str(tmp_path / "test.db")
+    monkeypatch.setenv("NEURIR_DB_PATH", db_path)
+    return db_path

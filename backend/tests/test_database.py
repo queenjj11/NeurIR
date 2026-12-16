@@ -8,8 +8,8 @@ from app.database.models import PaperDAL, AuthorDAL, ExtractionDAL, Relationship
 def test_database_initialization(temp_db):
     """Test database initialization."""
     init_db(temp_db)
-    version = get_schema_version(temp_db)
-    assert version == "0.4.0"  # Latest migration version
+    from app.database.migrations import MIGRATIONS, ordered_versions
+    assert get_schema_version(temp_db) == ordered_versions(MIGRATIONS)[-1]
 
 def test_paper_creation(temp_db):
     """Test creating and retrieving papers."""
@@ -32,18 +32,14 @@ def test_paper_creation(temp_db):
         assert paper["source"] == "arXiv"
 
 def test_author_creation_and_resolution(temp_db):
-    """Test author creation with deduplication."""
+    """The same ORCID resolves to one author even when the name differs."""
     init_db(temp_db)
-    
+
     with get_db(temp_db) as conn:
-        # Create author
-        author_id1 = AuthorDAL.create_or_get(conn, "John Smith", orcid="0000-0001-2345-6789")
-        
-        # Retrieve same author by ORCID
-        author_id2 = AuthorDAL.create_or_get(conn, "Different Name", orcid="0000-0001-2345-6789")
-        
-        # Should return same ID (ORCID match)
-        assert author_id1 == author_id2
+        first = AuthorDAL.resolve(conn, "John Smith", source="test", orcid="0000-0002-1825-0097")
+        second = AuthorDAL.resolve(conn, "J. Smith", source="test", orcid="https://orcid.org/0000-0002-1825-0097")
+        assert first.author_id == second.author_id
+        assert second.matched_by == "orcid"
 
 def test_extraction_create_and_retrieve(temp_db):
     """Test information extraction storage."""

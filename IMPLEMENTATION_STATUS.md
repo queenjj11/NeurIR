@@ -4,7 +4,7 @@
 **Overall Progress:** Phase 1 (foundation) of 8 implemented; none of the five NeurIR 2.0 features exists yet  
 **Branch:** `feature/neurir-2.0-research-intelligence`  
 **Repository:** `~/Desktop/NeurIR/neurir/` (permanent; history recovered 2026-12-16)  
-**Tests:** 14/14 passing ✅
+**Tests:** 51/51 passing ✅
 
 ---
 
@@ -12,13 +12,13 @@
 
 ### Database Infrastructure
 - ✅ SQLite connection management with WAL mode
-- ✅ Migration system (versions 0.1.0 → 0.4.0)
+- ✅ Migration system (versions 0.1.0 → 0.5.0; transactional, numerically ordered, applied on every start)
 - ✅ Schema: 6 entity tables + relationships + extraction + evaluation
 - ✅ Data Access Layer (DAL) for papers, authors, concepts, extractions
 - ✅ FastAPI lifespan integration
-- ✅ 5 new tests + 9 existing tests (14/14 passing)
+- ✅ 42 database/migration/identity tests + 9 retrieval tests (51/51 passing)
 - ✅ Existing API endpoints unchanged (startup now also initializes the database)
-- ⚠️ Known defects (stale-database migrations, name-only author merging): see `PHASE_1_COMPLETION.md`
+- ✅ Phase 1.1 hardening: migration runner, semantic version order, identifier-only author resolution (see `PHASE_1_COMPLETION.md`)
 
 **Files:**
 - `backend/app/database/` - Database module (4 files)
@@ -139,7 +139,7 @@ INFO:neurir.db:Database initialization complete
 PYTHONPATH=backend python -m pytest backend/tests -v
 ```
 
-Expected: **14/14 tests passing**
+Expected: **51/51 tests passing**
 
 ### Accessing the API
 - **Health check:** `curl http://localhost:8000/health`
@@ -239,7 +239,7 @@ Expected: **14/14 tests passing**
    - Graph builds from search results
    - User can choose to persist findings
 
-4. **Explicit Entity Resolution** (goal; the current `AuthorDAL` does not meet it yet)
+4. **Explicit Entity Resolution** (authors: implemented in `AuthorDAL.resolve`; papers: not yet)
    - Use stable IDs: DOI, arXiv ID, ORCID
    - Avoid false merges on name similarity
    - User-reviewable before persisting
@@ -294,16 +294,16 @@ When resuming work:
 ## VERIFICATION STATUS
 
 There is no CI. The following were checked locally on 2026-12-16:
-- ✅ 14/14 backend tests pass
-- ✅ Migrations 0.1.0–0.4.0 apply to a fresh temporary database (WAL mode on, foreign keys enforced)
-- ⚠️ Migrations are not applied to an already-initialized database (known defect)
+- ✅ 51/51 backend tests pass
+- ✅ Migrations 0.1.0–0.5.0 apply to fresh and existing databases (WAL mode on, foreign keys enforced)
+- ✅ The API starts twice in a row against a temporary database through the FastAPI lifespan, reaching schema 0.5.0
 - ⏳ The API has not been started against a real database file, and the endpoints have not been exercised manually
 
 **Before next phase:**
 1. Run full test suite
 2. Verify database creation
 3. Test API endpoints manually
-4. Build frontend. `npm run build` currently fails at `tsc -b` (TS2339: `import.meta.env` is untyped because `src/vite-env.d.ts` is missing). This predates NeurIR 2.0 (the frontend is unchanged since `main`). `vite build` alone succeeds.
+4. Build frontend: `cd frontend && npm ci && npm run build` (passes).
 
 ---
 
@@ -320,7 +320,7 @@ There is no CI. The following were checked locally on 2026-12-16:
 ---
 
 **Last Updated:** 2026-12-16  
-**Phase Status:** Phase 1 implemented; fix known defects 1–3 before Phase 2  
-**Tests:** 14/14 passing  
+**Phase Status:** Phase 1 + 1.1 hardening complete; Phase 2 not started  
+**Tests:** 51/51 passing  
 **Documentation:** Comprehensive audit and phase reports included
 
