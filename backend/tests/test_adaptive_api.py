@@ -84,7 +84,12 @@ def test_adaptive_search_validation_and_errors(client, monkeypatch):
     async def nothing(query, source, limit): return [], ["arXiv: timeout"]
     monkeypatch.setattr(sources, "fetch_candidates", nothing)
     r = client.get("/api/adaptive/search", params={"q": "anything at all"})
-    assert r.status_code == 502
+    assert r.status_code == 502 and "arXiv: timeout" in r.json()["detail"]
+
+    async def empty(query, source, limit): return [], []
+    monkeypatch.setattr(sources, "fetch_candidates", empty)
+    r = client.get("/api/adaptive/search", params={"q": "anything at all"})
+    assert r.status_code == 404 and "No papers matched" in r.json()["detail"]
 
 
 def test_explicit_year_filter_overrides_query(client):
@@ -110,3 +115,13 @@ def test_exact_title_routes_to_known_item(client, with_models):
     assert "title_match" in top["retrieval"]["retrieved_by"]
     assert top["paper"]["title"].lower().startswith("graph neural networks for molecule retrieval")
     assert any(s["name"] == "title_match" and s["executed"] for s in body["stages"])
+
+
+def test_cross_encoder_loaded_only_when_requested(client, with_models, monkeypatch):
+    calls = []
+    monkeypatch.setattr(adaptive_api, "load_reranker",
+                        lambda **k: calls.append(1) or (OverlapReranker(), RerankerStatus(True, "active", "test")))
+    r = client.get("/api/adaptive/search", params={"q": "graph neural networks"})
+    assert r.status_code == 200 and calls == []  # no strategy reranks by default: the model is not loaded
+    r = client.get("/api/adaptive/search", params={"q": "graph neural networks", "rerank": True})
+    assert r.status_code == 200 and calls == [1]

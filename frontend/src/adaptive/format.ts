@@ -52,7 +52,7 @@ export interface RunSummary {
 const FALLBACK_TEXT: Record<string, string> = {
   dense_unavailable: 'semantic model unavailable, lexical only',
   rerank_unavailable: 'reranker unavailable',
-  source_unavailable: 'a literature source did not respond',
+  source_unavailable: 'literature source unavailable',
   graph_requested_but_no_graph_available: 'knowledge graph not available',
   ann_unavailable_used_exact: 'approximate index unavailable, exact search used',
   dense_only_plan_fell_back_to_sparse: 'semantic-only plan fell back to lexical',
@@ -72,8 +72,8 @@ export function runSummary(data: Pick<AdaptiveResponse, 'strategy' | 'stages' | 
   const ce = stage('cross_encoder_rerank');
   const g = stage('graph_signals');
   const rerankDetail = ce?.executed ? `top ${ce.candidates} reordered by the cross-encoder`
-    : ce?.reason ? (ce.reason === 'disabled by strategy' ? 'not used for this kind of query' : describeFallback(`rerank_unavailable:${ce.reason}`))
-    : 'not used for this kind of query';
+    : ce?.reason ? (ce.reason === 'disabled by strategy' ? 'off by default: it did not improve tested results' : describeFallback(`rerank_unavailable:${ce.reason}`))
+    : 'off by default: it did not improve tested results';
   const graphDetail = g?.executed ? (g.candidates > 0 ? `${g.candidates} papers with graph evidence` : 'consulted, no linked papers')
     : g?.reason ? g.reason : 'not used for this kind of query';
   return {

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import AdaptiveResults from './adaptive/AdaptiveResults';
 import { adaptiveSearch } from './adaptive/api';
 import type { AdaptiveResponse, ResultPaper, Retrieval } from './adaptive/types';
+import { apiErrorMessage } from './errors';
 
 // Loaded on first use so the graph library does not slow down the search page.
 const KnowledgeGraph = lazy(() => import('./graph/KnowledgeGraph'));
@@ -19,6 +20,7 @@ export default function App() {
   const [data,setData] = useState<Response|null>(null);
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState('');
+  const [errorTitle,setErrorTitle] = useState('Search interrupted');
   const [metrics,setMetrics] = useState<any>(null);
   const [tab,setTab] = useState<'search'|'similar'|'lab'|'graph'|'efficiency'|'system'>('search');
   const [labData,setLabData] = useState<any>(null);
@@ -33,7 +35,7 @@ export default function App() {
   useEffect(()=>{try{sessionStorage.setItem('neurir-saved-papers',JSON.stringify(savedPapers));}catch{}},[savedPapers]);
   async function runSearch(q=query) {
     if(q.trim().length<2){setError('Enter at least two characters to search.');return;}
-    setLoading(true); setError(''); setData(null); setAdaptiveData(null);
+    setLoading(true); setError(''); setErrorTitle('Search interrupted'); setData(null); setAdaptiveData(null);
     const params = new URLSearchParams({q:q.trim(),source,limit:'24'});
     if(yearFrom) params.set('year_from',yearFrom);
     if(yearTo) params.set('year_to',yearTo);
@@ -45,10 +47,10 @@ export default function App() {
       }
       const r=await fetch(`${API}/api/search?${params}`);
       const body=await r.json();
-      if(!r.ok) throw new Error(body.detail || 'Search could not be completed.');
+      if(!r.ok){ if(r.status===404) setErrorTitle('No results'); throw new Error(body.detail || 'Search could not be completed.'); }
       setData(body);
       fetch(`${API}/api/metrics`).then(x=>x.json()).then(setMetrics).catch(()=>{});
-    } catch(e:any){setError(e.message || 'Unable to reach NeurIR API. Is the backend running?');}
+    } catch(e:unknown){if((e as {status?:number})?.status===404)setErrorTitle('No results');setError(apiErrorMessage(e, API, 'Unable to reach NeurIR API. Is the backend running?'));}
     finally{setLoading(false);}
   }
   async function runSimilar(){
@@ -58,7 +60,7 @@ export default function App() {
       const r=await fetch(`${API}/api/similar`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:paperText,limit:20})});
       const body=await r.json(); if(!r.ok)throw new Error(body.detail||'Similarity search failed.');
       setData(body);
-    }catch(e:any){setError(e.message||'Unable to reach the API.');}finally{setLoading(false);}
+    }catch(e:unknown){setError(apiErrorMessage(e, API, 'Unable to reach the API.'));}finally{setLoading(false);}
   }
   async function runLab(q=query) {
     if(q.trim().length<2){setError('Enter a research question of at least two characters for the ranking lab.');return;}
@@ -66,7 +68,7 @@ export default function App() {
     const params=new URLSearchParams({q:q.trim(),source,limit:'24'});
     if(yearFrom)params.set('year_from',yearFrom);if(yearTo)params.set('year_to',yearTo);
     try{const r=await fetch(`${API}/api/lab?${params}`);const body=await r.json();if(!r.ok)throw new Error(body.detail||'Ranking lab failed.');setLabData(body);}
-    catch(e:any){setError(e.message||'Unable to run the ranking lab.');}finally{setLabLoading(false);}
+    catch(e:unknown){setError(apiErrorMessage(e, API, 'Unable to run the ranking lab.'));}finally{setLabLoading(false);}
   }
   function toggleAdaptiveSave(p:ResultPaper, r:Retrieval){
     toggleSave({id:p.id,title:p.title,abstract:p.abstract,authors:p.authors,year:p.year,venue:p.venue,
@@ -106,7 +108,7 @@ export default function App() {
             <label>Year from <input type="number" min="1900" max="2100" placeholder="Any" value={yearFrom} onChange={e=>setYearFrom(e.target.value)}/></label>
             <label>Year to <input type="number" min="1900" max="2100" placeholder="Any" value={yearTo} onChange={e=>setYearTo(e.target.value)}/></label>
             <label className="mode-toggle">Retrieval <select aria-label="Retrieval mode" value={retrievalMode} onChange={e=>setRetrievalMode(e.target.value as 'adaptive'|'classic')}><option value="adaptive">Adaptive (query-aware)</option><option value="classic">Classic hybrid</option></select></label>
-            <span className="filter-note">{retrievalMode==='adaptive'?'Understanding · BM25F + bi-encoder + graph · RRF · cross-encoder':'Lexical retrieval · RRF fusion'}</span>
+            <span className="filter-note">{retrievalMode==='adaptive'?'Understanding · BM25F + bi-encoder · RRF · identifier, title and author lookups':'Lexical retrieval · RRF fusion'}</span>
           </div>
         </form>
         {!data && !adaptiveData && !loading && <div className="example-row"><span>TRY A SEARCH</span>{examples.map(x=><button key={x} onClick={()=>{setQuery(x);runSearch(x)}}>{x}</button>)}</div>}
@@ -119,7 +121,7 @@ export default function App() {
       {tab==='system' && <SystemPanel />}
       {tab==='efficiency' && <section className="metrics-panel"><div><span className="metric-label">RECORDED REQUESTS</span><strong>{metrics?.requests_recorded ?? '—'}</strong><p>Since API process start</p></div><div><span className="metric-label">P95 LATENCY</span><strong>{metrics?`${metrics.latency_ms.p95} ms`:'—'}</strong><p>Observed request wall time</p></div><div><span className="metric-label">ESTIMATED ENERGY</span><strong>{metrics?`${metrics.estimated_wh_total} Wh`:'—'}</strong><p>Configured CPU power model</p></div><div><span className="metric-label">ESTIMATED CARBON</span><strong>{metrics?`${metrics.estimated_gco2_total} g`:'—'}</strong><p>Regional factor assumption</p></div><p className="metric-disclaimer">These are engineering estimates based on a constant CPU-watt assumption, not hardware-metered measurements. Use RAPL or CodeCarbon and a documented protocol before publishing sustainability claims.</p><button className="outline-button" onClick={()=>fetch(`${API}/api/metrics`).then(r=>r.json()).then(setMetrics)}>Refresh report</button></section>}
 
-      {error && <div className="error-banner" role="alert"><strong>Search interrupted</strong><span>{error}</span></div>}
+      {error && <div className="error-banner" role="alert"><strong>{errorTitle}</strong><span>{error}</span></div>}
       {loading && <div className="loading-line"><span></span>{retrievalMode==='adaptive'&&tab==='search'?'Interpreting the query, searching live sources and the knowledge graph, ranking with neural models…':'Contacting public literature sources and ranking results…'}</div>}
       {!showSaved && tab==='search' && adaptiveData && <AdaptiveResults data={adaptiveData} isSaved={id=>savedPapers.some(p=>p.id===id)} onToggleSave={toggleAdaptiveSave} />}
       {(showSaved || (data && (tab==='search'||tab==='similar'))) && <section className="results-section">

@@ -6,8 +6,10 @@ export async function adaptiveSearch(api: string, params: URLSearchParams, signa
   try { body = await r.json(); } catch { /* non-JSON error page */ }
   if (!r.ok) {
     const detail = body?.detail;
-    throw new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((d: any) => d.msg).join('; ')
-      : `Adaptive search failed (HTTP ${r.status}).`);
+    const err = new Error(typeof detail === 'string' ? detail : Array.isArray(detail) ? detail.map((d: any) => d.msg).join('; ')
+      : `Adaptive search failed (HTTP ${r.status}).`) as Error & { status?: number };
+    err.status = r.status;
+    throw err;
   }
   return body as AdaptiveResponse;
 }

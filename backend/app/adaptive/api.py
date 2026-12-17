@@ -151,7 +151,10 @@ async def adaptive_search(
             if not documents:
                 return None, corpus_stats
             encoder, enc_status = load_encoder() if mode != "sparse" else (None, None)
-            reranker, rr_status = load_reranker() if mode in ("adaptive", "hybrid_rerank") else (None, None)
+            # The cross-encoder is loaded only when this request can rerank: no adaptive strategy reranks
+            # by default since Phase 3.1, so loading it otherwise costs seconds and memory for nothing.
+            wants_rerank = mode == "hybrid_rerank" or (mode == "adaptive" and rerank is True)
+            reranker, rr_status = load_reranker() if wants_rerank else (None, None)
             engine = RetrievalEngine(documents, encoder=encoder, encoder_status=enc_status, reranker=reranker,
                                      reranker_status=rr_status, graph_conn=conn if graph else None,
                                      embedding_cache=EmbeddingCache(conn))
@@ -162,7 +165,9 @@ async def adaptive_search(
 
     outcome, corpus_stats = await asyncio.to_thread(work)
     if outcome is None:
-        raise HTTPException(502, "No source returned results and the knowledge graph has no stored papers.")
+        if failures:  # nothing to rank because sources failed: an upstream error
+            raise HTTPException(502, "No results: " + "; ".join(failures) + ", and the knowledge graph has no stored papers.")
+        raise HTTPException(404, "No papers matched this query in the live sources or the local knowledge graph.")
     run, engine = outcome
     by_id = {d.id: d for d in engine.documents}
     results = []

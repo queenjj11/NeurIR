@@ -168,6 +168,7 @@ async def search_crossref(query: str, limit: int = 30) -> list[Paper]:
 
 
 SOURCE_KEYS = {"arxiv": "search_arxiv", "europe-pmc": "search_europe_pmc", "crossref": "search_crossref"}
+SOURCE_LABELS = {"arxiv": "arXiv", "europe-pmc": "Europe PMC", "crossref": "Crossref"}
 
 
 async def fetch_candidates(query: str, source: str, limit: int) -> tuple[list[Paper], list[str]]:
@@ -177,9 +178,9 @@ async def fetch_candidates(query: str, source: str, limit: int) -> tuple[list[Pa
     chunks = await asyncio.gather(*(globals()[SOURCE_KEYS[n]](query, limit) for n in names), return_exceptions=True)
     papers: list[Paper] = []
     failures: list[str] = []
-    for chunk in chunks:
+    for name, chunk in zip(names, chunks):
         if isinstance(chunk, Exception):
-            failures.append(type(chunk).__name__)
+            failures.append(f"{SOURCE_LABELS[name]}: {type(chunk).__name__}")
         else:
             papers.extend(chunk)
     return papers, failures

@@ -81,7 +81,7 @@ def test_search_reports_failed_sources_and_502_when_all_fail(client, monkeypatch
     monkeypatch.setattr(sources, "search_crossref", boom)
     assert client.get("/api/search", params={"q": "graph neural networks"}).status_code == 502
     r = client.post("/api/graph/ingest/search", json={"query": "graph neural networks"})
-    assert r.status_code == 502 and r.json()["detail"]["source_failures"] == ["ConnectError"] * 3
+    assert r.status_code == 502 and r.json()["detail"]["source_failures"] == ["arXiv: ConnectError", "Europe PMC: ConnectError", "Crossref: ConnectError"]
 
 
 def test_ingest_search_deduplicates_across_sources(client):
