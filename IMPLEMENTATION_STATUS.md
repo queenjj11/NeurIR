@@ -1,14 +1,14 @@
 # NeurIR 2.0 IMPLEMENTATION STATUS
 
-**Current Date:** 2026-12-16
+**Current Date:** 2026-12-17
 **Overall progress:**
-- Phases 1 (foundation), 2 (scientific knowledge graph) and 3 (adaptive multi-stage retrieval) of 8 are implemented, tested and benchmarked.
+- Phases 1 (foundation), 2 (scientific knowledge graph), 3 (adaptive multi-stage retrieval) and 3.1 (retrieval optimisation and evaluation hardening) are implemented, tested and benchmarked.
 - Of the five NeurIR 2.0 features, the knowledge graph and adaptive retrieval exist. Research intelligence, evolution and self-evaluation do not. A BEIR benchmark harness exists; Phase 6 will extend it.
 
 **Branch:** `feature/neurir-2.0-research-intelligence`
 **Repository:** `~/Desktop/NeurIR/neurir/`
 **Schema version:** `0.8.0`
-**Tests:** 198 passed + 3 opt-in real-inference skipped (base env); 201/201 with real models (`.venv`, `NEURIR_RUN_NEURAL_TESTS=1`); 7/7 frontend unit; production build passes (run 2026-12-16)
+**Tests:** 227 passed + 6 optional skipped (base env); 233/233 with real models and hnswlib (`.venv`, `NEURIR_RUN_NEURAL_TESTS=1`); 10/10 frontend unit; production build passes (run 2026-12-17)
 
 ---
 
@@ -73,6 +73,27 @@ On SciFact, adaptive + KG scores 0.694.
 
 **Full report and limitations:** `PHASE_3_COMPLETION.md`.
 
+## COMPLETED: Phase 3.1 — Retrieval Optimisation and Evaluation Hardening ✅
+
+All choices were made on validation splits (SciFact train, NFCorpus dev) and frozen before the test runs (`eval/results/phase3_1-frozen.json`).
+
+- **Reranking is off by default.** Every MS MARCO "replace" configuration hurt SciFact. Interpolated reranking (α=0.25) is available but not significant.
+- **Min-max CombSUM fusion** is available for hybrid: SciFact test 0.744 vs 0.724 (p=0.002), NFCorpus 0.365 vs 0.363.
+- **Background graph lists are off.** Validated harm without reranking: −0.062 on SciFact train.
+- **Understanding v2** and **exact-title / author-metadata lookups**: author recall@10 on the routing suite went from 0.008 to 1.000 (in-sample).
+- **Optional HNSW index** (`hnswlib`). Exact search stays the default; it is faster at the current scale.
+- **Plain run summary in the UI.**
+
+| nDCG@10 (test) | SciFact | NFCorpus |
+|---|---|---|
+| Hybrid | 0.724 | 0.363 |
+| Hybrid CombSUM | **0.744** | 0.365 |
+| Best rerank (L12 interp) | 0.735 | **0.366** |
+| Adaptive (Phase 3 → 3.1) | 0.690 → 0.731 | 0.351 → 0.354 |
+| Adaptive p50 latency | 1.39 s → 53 ms | 1.33 s → 37 ms |
+
+Full report: `PHASE_3_1_COMPLETION.md`.
+
 ## REMAINING: Phases 4–8 (not started)
 
 | Phase | Scope |
@@ -83,7 +104,7 @@ On SciFact, adaptive + KG scores 0.694.
 | 7 | Integration and polish |
 | 8 | Final validation and report |
 
-Phase 4 has not been started. Phase 3 was implemented, evaluated and verified first, as required.
+Phase 4 has not been started. Phases 3 and 3.1 were implemented, evaluated and verified first, as required.
 
 ---
 
@@ -161,8 +182,8 @@ cd frontend && npm test && npm run build
 ```
 
 Expected:
-- 198 backend tests pass and 3 are skipped (opt-in real-inference tests).
-- 7 frontend tests pass.
+- 227 backend tests pass and 6 are skipped (opt-in real-inference tests and the optional hnswlib tests).
+- 10 frontend tests pass.
 - The build exits 0.
 
 To run the real-model tests, install `backend/requirements-neural.txt` (the `.venv` used here was created with `--system-site-packages`), then:
@@ -191,12 +212,18 @@ cd backend && NEURIR_RUN_NEURAL_TESTS=1 ../.venv/bin/python -m pytest tests -q
 | Citations | On demand per paper; arXiv has no citation API; Crossref only lists open deposits |
 | Scale | `LIKE` search; traversal not benchmarked beyond ~180 papers |
 | Frontend tests | Pure model unit tests only; manual browser verification |
-| Reranking | The MS MARCO cross-encoder lowers nDCG@10 on SciFact and is neutral on NFCorpus, yet the adaptive strategies still rerank by default |
-| Adaptive routing | No measured effectiveness gain; BEIR queries cannot exercise author, date or identifier intents |
-| Dense search | Exact brute-force cosine, no ANN index; about 1.3 s per query with reranking on CPU |
+| Reranking | Off by default since Phase 3.1. A domain-matched (biomedical) reranker is not yet evaluated: the MedCPT download stalled |
+| Adaptive routing | +0.007 over hybrid on SciFact (n.s.), −0.008 on NFCorpus (p=0.002). Routing-suite gains are in-sample |
+| Dense search | Exact by default. Optional HNSW; its recall is untested on a large real corpus |
 | Query understanding | Rule-based, English-only; coverage limited to the curated vocabulary |
 
-## VERIFICATION STATUS (2026-12-16)
+## VERIFICATION STATUS (2026-12-17)
+
+- ✅ Phase 3.1:
+  - Validation experiments, frozen config, one test run per dataset (Phase 3 numbers reproduced exactly).
+  - 227 + 6 skipped (base) and 233/233 (real models).
+  - 10/10 frontend tests and the build pass.
+  - The new run-summary bar was not checked in a browser.
 
 - ✅ Backend tests:
   - 198 passed + 3 skipped in the base environment.
@@ -219,8 +246,10 @@ cd backend && NEURIR_RUN_NEURAL_TESTS=1 ../.venv/bin/python -m pytest tests -q
   - `PHASE_2_COMPLETION.md`
   - `PHASE_3_IMPLEMENTATION_PLAN.md`
   - `PHASE_3_COMPLETION.md`
+  - `PHASE_3_1_IMPLEMENTATION_PLAN.md`
+  - `PHASE_3_1_COMPLETION.md`
   - `IMPLEMENTATION_STATUS.md`
 
 ---
 
-**Last updated:** 2026-12-16 · **Phase status:** Phases 1, 1.1, 2 and 3 complete; Phase 4 not started
+**Last updated:** 2026-12-17 · **Phase status:** Phases 1, 1.1, 2, 3 and 3.1 complete; Phase 4 not started

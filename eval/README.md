@@ -56,3 +56,34 @@ python eval/benchmark/datasets.py metadata scifact        # real S2 + Europe PMC
 - The dense model was chosen on the SciFact **train** split (`eval/results/scifact-train-modelsel-*`),
   so the test split was not used for selection.
 - Latency is per query on CPU (Apple M3). It excludes one-off corpus encoding, which is reported separately.
+
+## 7. Phase 3.1: validation-only tuning, routing suite, ANN
+
+**Protocol.** Tuning uses only SciFact **train** and NFCorpus **dev**. Choices are frozen in
+`results/phase3_1-frozen.json` before each test split is run once.
+
+| Script | Produces |
+|---|---|
+| `benchmark/experiments.py signals \| ce --variant … \| report` | `results/phase3_1-validation.md`: reranker variants, fusion, pools, BM25F, one factor at a time against the hybrid control |
+| `benchmark/kg_diagnosis.py` | `results/phase3_1-kg-diagnosis.md`: which graph component hurts, on SciFact train |
+| `benchmark/ann_eval.py` | `results/phase3_1-ann.md`: exact vs HNSW on real vectors, plus a synthetic size sweep |
+| `routing/build_suite.py`, `routing/evaluate.py --label X` | `results/routing-X.md`: intent, routing, entity P/R/F1 and per-category retrieval success |
+| `benchmark/run_benchmark.py --split test --tag phase3_1` | `results/<ds>-test-phase3_1.md`: the frozen systems on test |
+
+The routing suite has 334 cases generated from real SciFact and Semantic Scholar metadata plus 51 hand-written cases.
+Its labels are routing and known-item targets, **not relevance judgments**, and are kept apart from BEIR qrels.
+
+### Old vs new (test, nDCG@10)
+
+| System | SciFact Phase 3 | SciFact 3.1 | NFCorpus Phase 3 | NFCorpus 3.1 |
+|---|---|---|---|---|
+| BM25F | 0.702 | 0.702 | 0.327 | 0.327 |
+| Dense | 0.708 | 0.708 | 0.342 | 0.342 |
+| Hybrid (RRF) | 0.724 | 0.724 | 0.363 | 0.363 |
+| Hybrid, min-max CombSUM | — | **0.744** | — | 0.365 |
+| Hybrid + cross-encoder (L6, replace) | 0.690 | 0.690 | 0.355 | 0.355 |
+| Best validated rerank (L12, interp α=0.25) | — | 0.735 | — | **0.366** |
+| Adaptive | 0.690 | 0.731 | 0.351 | 0.354 |
+| Adaptive + KG | 0.694 | 0.674 (frozen); 0.732 post-hoc, after the validated graph fix | — | — |
+
+See `PHASE_3_1_COMPLETION.md` for significance tests, latency and limitations.
