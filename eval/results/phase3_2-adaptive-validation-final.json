@@ -1,0 +1,317 @@
+{
+ "protocol": "validation only (SciFact train, NFCorpus dev); no reranking; exact dense search; temporal filter off",
+ "dense_model": {
+  "available": true,
+  "status": "active",
+  "provider": "sentence-transformers",
+  "model": "BAAI/bge-small-en-v1.5",
+  "model_id": "st:BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "dimension": 384,
+  "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "device": "cpu",
+  "load_ms": 18676.6
+ },
+ "seed": 42,
+ "splits": {
+  "scifact/train": {
+   "systems": {
+    "hybrid": {
+     "ndcg@10": 0.7505,
+     "recall@10": 0.8641,
+     "p@10": 0.0974,
+     "mrr@10": 0.7199,
+     "recall@100": 0.9683,
+     "mean_ms": 282.6,
+     "vs_adaptive": {
+      "delta": -0.0205,
+      "p": 0.0005
+     }
+    },
+    "hybrid_combsum": {
+     "ndcg@10": 0.7693,
+     "recall@10": 0.8824,
+     "p@10": 0.0998,
+     "mrr@10": 0.7381,
+     "recall@100": 0.9683,
+     "mean_ms": 286.1,
+     "vs_hybrid": {
+      "delta": 0.0189,
+      "p": 0.0005
+     },
+     "vs_adaptive": {
+      "delta": -0.0016,
+      "p": 0.5012
+     }
+    },
+    "adaptive": {
+     "ndcg@10": 0.7709,
+     "recall@10": 0.8824,
+     "p@10": 0.0998,
+     "mrr@10": 0.7401,
+     "recall@100": 0.967,
+     "mean_ms": 241.4,
+     "vs_hybrid": {
+      "delta": 0.0205,
+      "p": 0.0005
+     }
+    },
+    "adaptive_combsum": {
+     "ndcg@10": 0.7709,
+     "recall@10": 0.8824,
+     "p@10": 0.0998,
+     "mrr@10": 0.7401,
+     "recall@100": 0.967,
+     "mean_ms": 256.1,
+     "vs_hybrid": {
+      "delta": 0.0205,
+      "p": 0.0005
+     },
+     "vs_adaptive": {
+      "delta": 0.0,
+      "p": 1.0
+     }
+    },
+    "adaptive_graph": {
+     "ndcg@10": 0.7718,
+     "recall@10": 0.8836,
+     "p@10": 0.1,
+     "mrr@10": 0.7407,
+     "recall@100": 0.967,
+     "mean_ms": 328.3,
+     "vs_hybrid": {
+      "delta": 0.0213,
+      "p": 0.0005
+     },
+     "vs_adaptive": {
+      "delta": 0.0009,
+      "p": 0.1469
+     }
+    }
+   },
+   "breakdown": {
+    "intent:comparative": {
+     "n": 8,
+     "hybrid": 0.7827,
+     "hybrid_combsum": 0.875,
+     "adaptive": 0.75,
+     "adaptive_combsum": 0.75
+    },
+    "intent:exploratory": {
+     "n": 798,
+     "hybrid": 0.7512,
+     "hybrid_combsum": 0.7691,
+     "adaptive": 0.772,
+     "adaptive_combsum": 0.772
+    },
+    "intent:known_item": {
+     "n": 3,
+     "hybrid": 0.4769,
+     "hybrid_combsum": 0.5436,
+     "adaptive": 0.5436,
+     "adaptive_combsum": 0.5436
+    },
+    "strategy:comparative": {
+     "n": 8,
+     "hybrid": 0.7827,
+     "hybrid_combsum": 0.875,
+     "adaptive": 0.75,
+     "adaptive_combsum": 0.75
+    },
+    "strategy:hybrid_default": {
+     "n": 422,
+     "hybrid": 0.7482,
+     "hybrid_combsum": 0.7702,
+     "adaptive": 0.7693,
+     "adaptive_combsum": 0.7693
+    },
+    "strategy:hybrid_technical": {
+     "n": 373,
+     "hybrid": 0.7526,
+     "hybrid_combsum": 0.7661,
+     "adaptive": 0.7732,
+     "adaptive_combsum": 0.7732
+    },
+    "strategy:known_item": {
+     "n": 3,
+     "hybrid": 0.4769,
+     "hybrid_combsum": 0.5436,
+     "adaptive": 0.5436,
+     "adaptive_combsum": 0.5436
+    },
+    "strategy:structured": {
+     "n": 3,
+     "hybrid": 1.0,
+     "hybrid_combsum": 1.0,
+     "adaptive": 1.0,
+     "adaptive_combsum": 1.0
+    }
+   },
+   "query_stats": {
+    "queries": 809,
+    "rewritten": 789,
+    "with_expansion": 175,
+    "query_tokens_median": 12
+   }
+  },
+  "nfcorpus/dev": {
+   "systems": {
+    "hybrid": {
+     "ndcg@10": 0.34,
+     "recall@10": 0.155,
+     "p@10": 0.2707,
+     "mrr@10": 0.5446,
+     "recall@100": 0.3193,
+     "mean_ms": 225.7,
+     "vs_adaptive": {
+      "delta": -0.0015,
+      "p": 0.6847
+     }
+    },
+    "hybrid_combsum": {
+     "ndcg@10": 0.3432,
+     "recall@10": 0.1579,
+     "p@10": 0.2735,
+     "mrr@10": 0.55,
+     "recall@100": 0.3203,
+     "mean_ms": 221.4,
+     "vs_hybrid": {
+      "delta": 0.0033,
+      "p": 0.2869
+     },
+     "vs_adaptive": {
+      "delta": 0.0018,
+      "p": 0.5327
+     }
+    },
+    "adaptive": {
+     "ndcg@10": 0.3415,
+     "recall@10": 0.1547,
+     "p@10": 0.2698,
+     "mrr@10": 0.5506,
+     "recall@100": 0.3153,
+     "mean_ms": 229.3,
+     "vs_hybrid": {
+      "delta": 0.0015,
+      "p": 0.6847
+     }
+    },
+    "adaptive_combsum": {
+     "ndcg@10": 0.3403,
+     "recall@10": 0.1552,
+     "p@10": 0.2701,
+     "mrr@10": 0.5484,
+     "recall@100": 0.3192,
+     "mean_ms": 223.7,
+     "vs_hybrid": {
+      "delta": 0.0003,
+      "p": 0.9365
+     },
+     "vs_adaptive": {
+      "delta": -0.0012,
+      "p": 0.4778
+     }
+    }
+   },
+   "breakdown": {
+    "intent:author": {
+     "n": 5,
+     "hybrid": 0.2539,
+     "hybrid_combsum": 0.2579,
+     "adaptive": 0.1727,
+     "adaptive_combsum": 0.2319
+    },
+    "intent:comparative": {
+     "n": 9,
+     "hybrid": 0.3611,
+     "hybrid_combsum": 0.3666,
+     "adaptive": 0.3741,
+     "adaptive_combsum": 0.3741
+    },
+    "intent:definition": {
+     "n": 1,
+     "hybrid": 0.7261,
+     "hybrid_combsum": 0.8144,
+     "adaptive": 0.7101,
+     "adaptive_combsum": 0.7101
+    },
+    "intent:exploratory": {
+     "n": 237,
+     "hybrid": 0.3426,
+     "hybrid_combsum": 0.3462,
+     "adaptive": 0.347,
+     "adaptive_combsum": 0.347
+    },
+    "intent:known_item": {
+     "n": 65,
+     "hybrid": 0.3316,
+     "hybrid_combsum": 0.3299,
+     "adaptive": 0.3266,
+     "adaptive_combsum": 0.3162
+    },
+    "intent:methodology": {
+     "n": 7,
+     "hybrid": 0.3078,
+     "hybrid_combsum": 0.3286,
+     "adaptive": 0.3195,
+     "adaptive_combsum": 0.3195
+    },
+    "strategy:author": {
+     "n": 5,
+     "hybrid": 0.2539,
+     "hybrid_combsum": 0.2579,
+     "adaptive": 0.1727,
+     "adaptive_combsum": 0.2319
+    },
+    "strategy:comparative": {
+     "n": 9,
+     "hybrid": 0.3611,
+     "hybrid_combsum": 0.3666,
+     "adaptive": 0.3741,
+     "adaptive_combsum": 0.3741
+    },
+    "strategy:hybrid_default": {
+     "n": 4,
+     "hybrid": 0.3109,
+     "hybrid_combsum": 0.2937,
+     "adaptive": 0.2937,
+     "adaptive_combsum": 0.2937
+    },
+    "strategy:hybrid_technical": {
+     "n": 41,
+     "hybrid": 0.4257,
+     "hybrid_combsum": 0.4158,
+     "adaptive": 0.4156,
+     "adaptive_combsum": 0.4156
+    },
+    "strategy:known_item": {
+     "n": 65,
+     "hybrid": 0.3316,
+     "hybrid_combsum": 0.3299,
+     "adaptive": 0.3266,
+     "adaptive_combsum": 0.3162
+    },
+    "strategy:semantic": {
+     "n": 193,
+     "hybrid": 0.3276,
+     "hybrid_combsum": 0.335,
+     "adaptive": 0.3353,
+     "adaptive_combsum": 0.3353
+    },
+    "strategy:structured": {
+     "n": 7,
+     "hybrid": 0.3078,
+     "hybrid_combsum": 0.3286,
+     "adaptive": 0.3195,
+     "adaptive_combsum": 0.3195
+    }
+   },
+   "query_stats": {
+    "queries": 324,
+    "rewritten": 53,
+    "with_expansion": 23,
+    "query_tokens_median": 2.0
+   }
+  }
+ },
+ "variant_definitions_note": "'adaptive' is the engine's current default; 'adaptive_combsum' forces CombSUM on every strategy. Since the Phase 3.2 default change, 'adaptive' = CombSUM for text strategies, RRF for identifier_lookup / known_item / author."
+}

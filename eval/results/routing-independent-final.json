@@ -1,0 +1,1400 @@
+{
+ "label": "independent-final",
+ "suite": "independent",
+ "files": [
+  "independent_metadata.jsonl",
+  "independent_hand.jsonl"
+ ],
+ "created": "2026-12-17T15:34:55",
+ "cases": 458,
+ "metadata_cases": 410,
+ "hand_cases": 48,
+ "reference_year": 2026,
+ "parse": {
+  "overall": {
+   "intent_accuracy": 0.5569,
+   "intent_n": 167,
+   "strategy_accuracy": 0.4904,
+   "strategy_n": 157
+  },
+  "by_category": {
+   "ambiguous": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "author": {
+    "n": 25,
+    "intent_accuracy": 0.32,
+    "strategy_accuracy": 0.32
+   },
+   "author_topic": {
+    "n": 15,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "citation": {
+    "n": 3,
+    "intent_accuracy": 0.6667,
+    "strategy_accuracy": 0.6667
+   },
+   "claim_negative": {
+    "n": 150,
+    "intent_accuracy": null,
+    "strategy_accuracy": null
+   },
+   "comparative": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "concept": {
+    "n": 5,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "dataset": {
+    "n": 5,
+    "intent_accuracy": null,
+    "strategy_accuracy": 0.2
+   },
+   "definition": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "doi": {
+    "n": 25,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "exact_title": {
+    "n": 35,
+    "intent_accuracy": 0.0,
+    "strategy_accuracy": 0.0
+   },
+   "institution": {
+    "n": 5,
+    "intent_accuracy": 0.8,
+    "strategy_accuracy": 0.8
+   },
+   "methodology": {
+    "n": 6,
+    "intent_accuracy": null,
+    "strategy_accuracy": 0.6667
+   },
+   "natural_language": {
+    "n": 8,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "nfcorpus_negative": {
+    "n": 100,
+    "intent_accuracy": null,
+    "strategy_accuracy": null
+   },
+   "pmid": {
+    "n": 15,
+    "intent_accuracy": 0.4667,
+    "strategy_accuracy": 0.4667
+   },
+   "quoted_title": {
+    "n": 15,
+    "intent_accuracy": 0.2,
+    "strategy_accuracy": 0.2
+   },
+   "recent": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "year": {
+    "n": 30,
+    "intent_accuracy": null,
+    "strategy_accuracy": null
+   }
+  },
+  "entities": {
+   "identifiers": {
+    "precision": 1.0,
+    "recall": 0.8,
+    "f1": 0.8889,
+    "tp": 32,
+    "fp": 0,
+    "fn": 8
+   },
+   "authors": {
+    "precision": 1.0,
+    "recall": 0.575,
+    "f1": 0.7302,
+    "tp": 23,
+    "fp": 0,
+    "fn": 17
+   },
+   "institutions": {
+    "precision": 1.0,
+    "recall": 0.8,
+    "f1": 0.8889,
+    "tp": 4,
+    "fp": 0,
+    "fn": 1
+   },
+   "years": {
+    "precision": 1.0,
+    "recall": 0.8222,
+    "f1": 0.9024,
+    "tp": 37,
+    "fp": 0,
+    "fn": 8
+   },
+   "methodologies": {
+    "precision": 1.0,
+    "recall": 0.6667,
+    "f1": 0.8,
+    "tp": 4,
+    "fp": 0,
+    "fn": 2
+   },
+   "datasets": {
+    "precision": 1.0,
+    "recall": 0.2,
+    "f1": 0.3333,
+    "tp": 1,
+    "fp": 0,
+    "fn": 4
+   },
+   "recency": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 4,
+    "fp": 0,
+    "fn": 0
+   }
+  },
+  "claims_with_spurious_structure": "0/150",
+  "errors": [
+   {
+    "id": "ind-exact_title-001",
+    "query": "innate immunity induced by composition-dependent rig-i recognition of hepatitis c virus rna",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-002",
+    "query": "polo kinase and asp are needed to promote the mitotic organizing activity of centrosomes",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-003",
+    "query": "crystal structure of human insulin-regulated aminopeptidase with specificity for cyclic peptides",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-004",
+    "query": "reflecting on 25 years with myc",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-005",
+    "query": "management of patients with sore throats in relation to guidelines: an interview study in sweden",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-006",
+    "query": "htlv-i/ii associated disease in england and wales, 1993-7: retrospective review of serology requests",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-007",
+    "query": "interferon alfa therapy for chronic hepatitis b in children: a multinational randomized controlled trial",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "structured"
+    ],
+    "rules": [
+     "entity:methodology"
+    ]
+   },
+   {
+    "id": "ind-exact_title-008",
+    "query": "plant nuclear rna polymerase iv mediates sirna and dna methylation-dependent heterochromatin formation",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-009",
+    "query": "fusion proteins for versatile antigen targeting to cell surface receptors reveal differential capacity to prime immune r",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-010",
+    "query": "high-intensity functional exercise program and protein-enriched energy supplement for older persons dependent in activit",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "structured"
+    ],
+    "rules": [
+     "entity:methodology"
+    ]
+   },
+   {
+    "id": "ind-exact_title-011",
+    "query": "long non-coding rna hottip promotes bcl-2 expression and induces chemoresistance in small cell lung cancer by sponging m",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-012",
+    "query": "characterization of the interaction between retinoic acid receptor/retinoid x receptor (rar/rxr) heterodimers and transc",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-013",
+    "query": "trim and fill: a simple funnel-plot-based method of testing and adjusting for publication bias in meta-analysis",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "methodology",
+     "structured"
+    ],
+    "rules": [
+     "entity:methodology",
+     "intent:methodology"
+    ]
+   },
+   {
+    "id": "ind-exact_title-014",
+    "query": "emerging role of bisphosphonates in the clinic--antitumor activity and prevention of metastasis to bone",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-015",
+    "query": "folate affects apoptosis in human trophoblastic cells",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-016",
+    "query": "innate immunity to a facultative intracellular bacterial pathogen",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-017",
+    "query": "ethnographic study of incidence and severity of intravenous drug errors",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-018",
+    "query": "an antimicrobial protein of the gut symbiont bacteroides fragilis with a macpf domain of host immune proteins",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-019",
+    "query": "major histocompatibility complex associations of ankylosing spondylitis are complex and involve further epistasis with e",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-020",
+    "query": "direct neuronal reprogramming: learning from and for development",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-021",
+    "query": "high cardiovascular mortality in russia cannot be explained by the classical risk factors. the arkhangelsk study 2000",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-022",
+    "query": "pdgfr\u03b2+ mural preadipocytes contribute to adipocyte hyperplasia induced by high-fat-diet feeding and prolonged cold expo",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-023",
+    "query": "mechanisms of renal cell apoptosis induced by cyclosporine a: a systematic review of in vitro studies",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "structured"
+    ],
+    "rules": [
+     "entity:methodology"
+    ]
+   },
+   {
+    "id": "ind-exact_title-024",
+    "query": "intestinal microbiota metabolism of l-carnitine, a nutrient in red meat, promotes atherosclerosis",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-025",
+    "query": "neural crest cell lineage segregation in the mouse neural tube",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-026",
+    "query": "the rho gefs larg and gef-h1 regulate the mechanical response to force on integrins",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-027",
+    "query": "a missense lamb2 mutation causes congenital nephrotic syndrome by impairing laminin secretion",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-028",
+    "query": "cnn1 inhibits the interactions between the kmn complexes of the yeast kinetochore",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-029",
+    "query": "an antidepressant decreases csf a\u03b2 production in healthy individuals and in transgenic ad mice",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-030",
+    "query": "small molecule modifiers of circadian clocks",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-031",
+    "query": "effect of physical activity on cognitive function in older adults at risk for alzheimer disease: a randomized trial",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-032",
+    "query": "a conserved mechanism for centromeric nucleosome recognition by centromere protein cenp-c",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-033",
+    "query": "neoadjuvant androgen ablation before radical prostatectomy in ct2bnxmo prostate cancer: 5-year results",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-034",
+    "query": "the ran gtpase regulates mitotic spindle assembly",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-exact_title-035",
+    "query": "prostaglandin e2 mediates sensory nerve regulation of bone homeostasis",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-quoted_title-001",
+    "query": "find \"Amplification of siRNA in Caenorhabditis elegans generates a transgenerational sequence-targeted histone H3 lysine",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-002",
+    "query": "find \"Molecular basis of RNA-dependent RNA polymerase II activity\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase",
+     "entity:acronym"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-004",
+    "query": "find \"Ligand binding determines whether CD46 is internalized by clathrin-coated pits or macropinocytosis.\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-006",
+    "query": "find \"NC-100717: a versatile RGD peptide scaffold for angiogenesis imaging.\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-007",
+    "query": "find \"G-protein-coupled receptor of Kaposi's sarcoma-associated herpesvirus is a viral oncogene and angiogenesis activat",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-009",
+    "query": "find \"Prevalence of frequent headache in a population sample.\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-010",
+    "query": "find \"Genomewide analysis of nucleosome density histone acetylation and HDAC function in fission yeast.\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-011",
+    "query": "find \"The cytidine deaminase CEM15 induces hypermutation in newly synthesized HIV-1 DNA\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase",
+     "entity:acronym"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-012",
+    "query": "find \"Tissue-specific expression and regulation of sexually dimorphic genes in mice.\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-013",
+    "query": "find \"Differential role of CbpA and PspA in modulation of in vitro CXC chemokine responses of respiratory epithelial cel",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-014",
+    "query": "find \"Self-assembling peptides optimize the post-traumatic milieu and synergistically enhance the effects of neural stem",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": [
+     "quoted_phrase"
+    ]
+   },
+   {
+    "id": "ind-quoted_title-015",
+    "query": "find \"Repriming of DNA synthesis at stalled replication forks by human PrimPol\"",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "quoted_phrase",
+     "entity:acronym"
+    ]
+   },
+   {
+    "id": "ind-pmid-001",
+    "query": "pubmed 23836233",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-002",
+    "query": "pubmed 27739424",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-003",
+    "query": "pubmed 19011615",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-004",
+    "query": "pubmed 11684631",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-005",
+    "query": "pubmed 11882888",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-006",
+    "query": "pubmed 24729378",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-007",
+    "query": "pubmed 19776277",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-pmid-008",
+    "query": "pubmed 27146891",
+    "expected": [
+     "known_item",
+     "identifier_lookup"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-001",
+    "query": "publications of T. Fujikawa",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-002",
+    "query": "publications of D. Christiani",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-003",
+    "query": "publications of S. Umemura",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-004",
+    "query": "publications of P. Spellman",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-005",
+    "query": "publications of J. Penninger",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-006",
+    "query": "publications of M. Grompe",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-007",
+    "query": "publications of E. Appella",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-008",
+    "query": "publications of C. Ambrosone",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-009",
+    "query": "publications of L. Brinton",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-018",
+    "query": "L. Fredenburgh papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-019",
+    "query": "H. Erdjument-Bromage papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-020",
+    "query": "Marc T. Seligson papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "known_item",
+     "known_item"
+    ],
+    "rules": [
+     "known_item:title_like"
+    ]
+   },
+   {
+    "id": "ind-author-021",
+    "query": "L. Apetoh papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "semantic"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-022",
+    "query": "Allison Abendroth papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "semantic"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-023",
+    "query": "S. Akira papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "semantic"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-024",
+    "query": "B. Slobedman papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "semantic"
+    ],
+    "rules": []
+   },
+   {
+    "id": "ind-author-025",
+    "query": "T. Strowig papers",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "semantic"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-methodology-003",
+    "query": "case-control study of mobile phone use and glioma",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-methodology-004",
+    "query": "randomized trial of vitamin D in pregnancy",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-dataset-001",
+    "query": "NHANES analysis of dietary sodium",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-dataset-002",
+    "query": "Nurses' Health Study and red meat intake",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-dataset-004",
+    "query": "1000 Genomes Project population variation",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-dataset-005",
+    "query": "Women's Health Initiative hormone therapy outcomes",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-institution-001",
+    "query": "papers from the Mayo Clinic on atrial fibrillation",
+    "expected": [
+     "author",
+     "author"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "indh-citation-002",
+    "query": "work related to the Human Genome Project",
+    "expected": [
+     "citation",
+     "citation"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   }
+  ]
+ },
+ "retrieval": {
+  "hybrid": {
+   "author": {
+    "n": 25,
+    "success": 0.0
+   },
+   "author_topic": {
+    "n": 15,
+    "success": 0.9333
+   },
+   "doi": {
+    "n": 25,
+    "success": 0.0
+   },
+   "exact_title": {
+    "n": 35,
+    "success": 1.0
+   },
+   "pmid": {
+    "n": 15,
+    "success": 0.0
+   },
+   "quoted_title": {
+    "n": 15,
+    "success": 1.0
+   },
+   "year": {
+    "n": 30,
+    "success": 1.0,
+    "top10_in_year_range": 0.42
+   }
+  },
+  "adaptive": {
+   "author": {
+    "n": 25,
+    "success": 0.32
+   },
+   "author_topic": {
+    "n": 15,
+    "success": 1.0
+   },
+   "doi": {
+    "n": 25,
+    "success": 1.0
+   },
+   "exact_title": {
+    "n": 35,
+    "success": 1.0
+   },
+   "pmid": {
+    "n": 15,
+    "success": 0.4667
+   },
+   "quoted_title": {
+    "n": 15,
+    "success": 1.0
+   },
+   "year": {
+    "n": 30,
+    "success": 1.0,
+    "top10_in_year_range": 0.7933
+   }
+  },
+  "pipeline_strategy_accuracy": {
+   "author": {
+    "n": 25,
+    "accuracy": 0.32
+   },
+   "author_topic": {
+    "n": 15,
+    "accuracy": 1.0
+   },
+   "doi": {
+    "n": 25,
+    "accuracy": 1.0
+   },
+   "exact_title": {
+    "n": 35,
+    "accuracy": 1.0
+   },
+   "pmid": {
+    "n": 15,
+    "accuracy": 0.4667
+   },
+   "quoted_title": {
+    "n": 15,
+    "accuracy": 0.2
+   }
+  },
+  "adaptive_latency_ms_by_strategy": {
+   "author": {
+    "n": 23,
+    "p50": 297.3,
+    "p95": 394.2
+   },
+   "hybrid_default": {
+    "n": 18,
+    "p50": 266.8,
+    "p95": 780.6
+   },
+   "hybrid_technical": {
+    "n": 43,
+    "p50": 257.0,
+    "p95": 332.8
+   },
+   "identifier_lookup": {
+    "n": 32,
+    "p50": 285.4,
+    "p95": 363.3
+   },
+   "known_item": {
+    "n": 39,
+    "p50": 316.5,
+    "p95": 389.1
+   },
+   "semantic": {
+    "n": 5,
+    "p50": 221.0,
+    "p95": 221.9
+   }
+  }
+ },
+ "models": {
+  "dense": {
+   "available": true,
+   "status": "active",
+   "provider": "sentence-transformers",
+   "model": "BAAI/bge-small-en-v1.5",
+   "model_id": "st:BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "dimension": 384,
+   "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "device": "cpu",
+   "load_ms": 21221.6
+  },
+  "cross_encoder": {
+   "available": true,
+   "status": "active",
+   "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+   "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+   "device": "cpu",
+   "load_ms": 151.2
+  }
+ }
+}

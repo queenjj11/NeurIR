@@ -1,0 +1,29 @@
+{
+ "frozen": "2026-12-17, before any Phase 3.2 test-set run (this file is committed before the runs)",
+ "selection_data": ["BEIR SciFact train (809 queries)", "BEIR NFCorpus dev (324 queries)"],
+ "never_used_for_selection": ["BEIR SciFact test", "BEIR NFCorpus test", "eval/routing independent suite (independent_metadata.jsonl, independent_hand.jsonl)"],
+ "objective": "mean nDCG@10 over the two validation splits; a change is adopted only if it is significantly better (paired randomisation, 2,000 permutations, seed 42, p<0.05) on at least one split and not significantly worse on the other",
+ "evidence": ["eval/results/phase3_2-adaptive-validation.md", "eval/results/phase3_2-adaptive-validation-final.md",
+              "eval/results/phase3_2-validation.md", "eval/results/phase3_2-ce-vs-combsum.json",
+              "eval/results/phase3_2-nfcorpus-recall.md", "eval/results/phase3_2-graph-eval.md",
+              "eval/results/routing-dev-phase3_2-final.md"],
+ "decisions": {
+  "adaptive_fusion": {"value": "min-max CombSUM for text strategies (semantic, hybrid_default, hybrid_technical, comparative, structured, citation); RRF k=60 for identifier_lookup, known_item, author",
+                      "why": "Adaptive with CombSUM vs RRF: SciFact train +0.0219 (p=0.001), NFCorpus dev +0.0005 (p=0.91). As shipped: SciFact 0.7709, NFCorpus 0.3415 (vs Phase 3.1 adaptive 0.7490 / 0.3398). Lookup lists score every hit 1.0, so min-max would discard their order; dev routing suite unchanged under the final default."},
+  "fixed_baselines": {"value": "hybrid keeps RRF; hybrid_combsum remains the CombSUM baseline", "why": "controls stay comparable with Phase 3 and 3.1"},
+  "adaptive_rerank_default": {"value": false,
+                              "why": "MedCPT improves validation nDCG@10 but costs ~3.5 s/query on MPS and 7-20 s on CPU for 50 candidates; the interactive app keeps reranking off and offers MedCPT as an opt-in (pinned revision)."},
+  "selected_reranker": {"value": {"model": "ncbi/MedCPT-Cross-Encoder", "revision": "71caf65d4927987813984f54c284405a13fcca49", "method": "replace", "depth": 50, "base": "adaptive (CombSUM text strategies)", "max_length": 512, "input": "[query, title. abstract]"},
+                        "why": "vs CombSUM alone on identical heads: SciFact +0.0330 (p<0.001), NFCorpus +0.0037 (p=0.57); highest validation mean (0.5747) under the adoption rule. Rank-RRF fusion of MedCPT is the only configuration significant on both splits (+0.0205, +0.0096) and is recorded as the runner-up; it is not run on test.",
+                        "benchmark_system": "adaptive_medcpt"},
+  "minilm_rerankers": {"value": "not adopted", "why": "On CombSUM, MiniLM-L6/L12 interp give no significant SciFact gain (best +0.0027, p=0.28); replace mode loses 0.054 on SciFact (p<0.001)."},
+  "knowledge_graph_ranking": {"value": "targeted modes kept (citation, author, entity_anchor at weight 0.5); background lists stay off",
+                              "why": "adaptive_graph vs adaptive on SciFact train: +0.0009 (p=0.147); no ranking claim is made. Graph is kept for exploration, not as an accuracy feature."},
+  "query_understanding": {"value": "unchanged (neurir-understanding:v2)",
+                          "why": "Ablations of expansion, query rewrite, strategy weights and known_item routing are each within noise on both validation splits; no change was made, and the independent routing suite was not used to tune anything."}
+ },
+ "test_runs_planned": {
+  "command": ".venv/bin/python eval/benchmark/run_benchmark.py --dataset {scifact,nfcorpus} --split test --tag phase3_2 --systems hybrid,hybrid_combsum,hybrid_rerank_best,adaptive,adaptive_rrf,adaptive_kg,adaptive_medcpt",
+  "notes": "Each run once. Dense retrieval on CPU as in Phase 3.1; MedCPT on MPS (CPU/MPS agreement verified). adaptive_kg only on SciFact. Phase 3.1 result files are not overwritten (new tag)."
+ }
+}

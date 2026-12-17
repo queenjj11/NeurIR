@@ -1,0 +1,185 @@
+{
+ "comparison": "vs min-max CombSUM alone (same candidate heads); validation splits; paired randomisation 2000, seed 42",
+ "rows": {
+  "CombSUM + replace @50 medcpt-512": {
+   "scifact/train": [
+    0.8024,
+    0.033,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.347,
+    0.0037,
+    0.5697
+   ]
+  },
+  "CombSUM + interp a=0.25 medcpt-512": {
+   "scifact/train": [
+    0.7881,
+    0.0188,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3478,
+    0.0046,
+    0.0345
+   ]
+  },
+  "CombSUM + interp a=0.5 medcpt-512": {
+   "scifact/train": [
+    0.7985,
+    0.0292,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3482,
+    0.0049,
+    0.1089
+   ]
+  },
+  "CombSUM + interp a=0.75 medcpt-512": {
+   "scifact/train": [
+    0.7987,
+    0.0293,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3484,
+    0.0051,
+    0.2064
+   ]
+  },
+  "CombSUM + rank-rrf medcpt-512": {
+   "scifact/train": [
+    0.7898,
+    0.0205,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3529,
+    0.0096,
+    0.005
+   ]
+  },
+  "CombSUM + replace @50 minilm12-512": {
+   "scifact/train": [
+    0.7152,
+    -0.0541,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3198,
+    -0.0235,
+    0.0005
+   ]
+  },
+  "CombSUM + interp a=0.25 minilm12-512": {
+   "scifact/train": [
+    0.7702,
+    0.0009,
+    0.7246
+   ],
+   "nfcorpus/dev": [
+    0.3465,
+    0.0033,
+    0.0715
+   ]
+  },
+  "CombSUM + interp a=0.5 minilm12-512": {
+   "scifact/train": [
+    0.7694,
+    0.0001,
+    0.981
+   ],
+   "nfcorpus/dev": [
+    0.3438,
+    0.0005,
+    0.8461
+   ]
+  },
+  "CombSUM + interp a=0.75 minilm12-512": {
+   "scifact/train": [
+    0.7531,
+    -0.0162,
+    0.002
+   ],
+   "nfcorpus/dev": [
+    0.336,
+    -0.0072,
+    0.093
+   ]
+  },
+  "CombSUM + rank-rrf minilm12-512": {
+   "scifact/train": [
+    0.7582,
+    -0.0112,
+    0.008
+   ],
+   "nfcorpus/dev": [
+    0.3435,
+    0.0002,
+    0.9485
+   ]
+  },
+  "CombSUM + replace @50 minilm6-512": {
+   "scifact/train": [
+    0.7156,
+    -0.0537,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3322,
+    -0.011,
+    0.0485
+   ]
+  },
+  "CombSUM + interp a=0.25 minilm6-512": {
+   "scifact/train": [
+    0.7721,
+    0.0027,
+    0.2774
+   ],
+   "nfcorpus/dev": [
+    0.3474,
+    0.0042,
+    0.0275
+   ]
+  },
+  "CombSUM + interp a=0.5 minilm6-512": {
+   "scifact/train": [
+    0.769,
+    -0.0003,
+    0.9255
+   ],
+   "nfcorpus/dev": [
+    0.3457,
+    0.0024,
+    0.4118
+   ]
+  },
+  "CombSUM + interp a=0.75 minilm6-512": {
+   "scifact/train": [
+    0.7497,
+    -0.0196,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3436,
+    0.0004,
+    0.912
+   ]
+  },
+  "CombSUM + rank-rrf minilm6-512": {
+   "scifact/train": [
+    0.7528,
+    -0.0165,
+    0.0005
+   ],
+   "nfcorpus/dev": [
+    0.3461,
+    0.0029,
+    0.3863
+   ]
+  }
+ }
+}

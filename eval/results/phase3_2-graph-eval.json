@@ -1,0 +1,152 @@
+{
+ "split": "scifact/train (qrels as co-relevance ground truth)",
+ "k": 20,
+ "seed": 42,
+ "ground_truth": {
+  "claims_with_2plus_relevant": 77,
+  "co_relevant_pairs": 306
+ },
+ "coverage": {
+  "papers": 5183,
+  "with_internal_citation": 484,
+  "with_author": 4862,
+  "with_concept": 4607,
+  "with_methodology": 303,
+  "with_dataset": 5,
+  "cited_inside_corpus": 650,
+  "author_nodes": 31928,
+  "concept_nodes": 9877,
+  "methodology_nodes": 13,
+  "dataset_nodes": 1
+ },
+ "exploration": {
+  "shared_author": {
+   "seeds": 187,
+   "coverage": 0.6578,
+   "hit@20": 0.2299,
+   "recall@20": 0.1634,
+   "precision": 0.1119,
+   "mean_neighbours": 2.4,
+   "co_relevant_found": 50,
+   "found_that_dense_kNN_misses": 0
+  },
+  "shared_concept": {
+   "seeds": 187,
+   "coverage": 0.877,
+   "hit@20": 0.4866,
+   "recall@20": 0.402,
+   "precision": 0.0377,
+   "mean_neighbours": 17.5,
+   "co_relevant_found": 123,
+   "found_that_dense_kNN_misses": 5
+  },
+  "shared_methodology": {
+   "seeds": 187,
+   "coverage": 0.1123,
+   "hit@20": 0.0,
+   "recall@20": 0.0,
+   "precision": 0.0,
+   "mean_neighbours": 2.2,
+   "co_relevant_found": 0,
+   "found_that_dense_kNN_misses": 0
+  },
+  "shared_dataset": {
+   "seeds": 187,
+   "coverage": 0.0,
+   "hit@20": 0.0,
+   "recall@20": 0.0,
+   "precision": null,
+   "mean_neighbours": 0.0,
+   "co_relevant_found": 0,
+   "found_that_dense_kNN_misses": 0
+  },
+  "direct_citation": {
+   "seeds": 187,
+   "coverage": 0.4011,
+   "hit@20": 0.1658,
+   "recall@20": 0.1176,
+   "precision": 0.2209,
+   "mean_neighbours": 0.9,
+   "co_relevant_found": 36,
+   "found_that_dense_kNN_misses": 4
+  },
+  "shared_reference": {
+   "seeds": 187,
+   "coverage": 0.139,
+   "hit@20": 0.0107,
+   "recall@20": 0.0065,
+   "precision": 0.0208,
+   "mean_neighbours": 0.5,
+   "co_relevant_found": 2,
+   "found_that_dense_kNN_misses": 0
+  },
+  "co_cited": {
+   "seeds": 187,
+   "coverage": 0.2406,
+   "hit@20": 0.123,
+   "recall@20": 0.1046,
+   "precision": 0.1711,
+   "mean_neighbours": 1.0,
+   "co_relevant_found": 32,
+   "found_that_dense_kNN_misses": 0
+  },
+  "related_papers (combined API)": {
+   "seeds": 187,
+   "coverage": 0.9198,
+   "hit@20": 0.5668,
+   "recall@20": 0.4902,
+   "precision": 0.0445,
+   "mean_neighbours": 18.0,
+   "co_relevant_found": 150,
+   "found_that_dense_kNN_misses": 5
+  },
+  "dense kNN (bge-small)": {
+   "seeds": 187,
+   "coverage": 1.0,
+   "hit@20": 0.9305,
+   "recall@20": 0.9118,
+   "precision": 0.0746,
+   "mean_neighbours": 20.0,
+   "co_relevant_found": 279,
+   "found_that_dense_kNN_misses": null
+  },
+  "chance (20 random papers)": {
+   "seeds": 187,
+   "recall@20": 0.0039
+  }
+ },
+ "ranking": {
+  "all": {
+   "n": 809,
+   "no_graph": 0.749,
+   "graph": 0.7488,
+   "delta": -0.0002,
+   "p": 0.8586,
+   "changed": 16
+  },
+  "targeted_modes": {
+   "n": 3,
+   "no_graph": 1.0,
+   "graph": 0.9591,
+   "delta": -0.0409,
+   "p": 1.0,
+   "changed": 1
+  },
+  "graph_modes=entity_anchor": {
+   "n": 3,
+   "no_graph": 1.0,
+   "graph": 0.9591,
+   "delta": -0.0409,
+   "p": 1.0,
+   "changed": 1
+  },
+  "graph_modes=none": {
+   "n": 806,
+   "no_graph": 0.7481,
+   "graph": 0.748,
+   "delta": -0.0001,
+   "p": 0.9295,
+   "changed": 15
+  }
+ }
+}
