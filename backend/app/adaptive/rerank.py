@@ -15,6 +15,13 @@ from functools import lru_cache
 from typing import Optional
 
 DEFAULT_CROSS_ENCODER = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+BIOMEDICAL_CROSS_ENCODER = "ncbi/MedCPT-Cross-Encoder"
+
+# Models loaded at a pinned revision from their PyTorch .bin weights. MedCPT's repository also has
+# auto-converted safetensors on another revision, and fetching those stalled in Phase 3.1; the pinned
+# revision is the one evaluated in Phase 3.2 (eval/results/phase3_2-validation.md). MedCPT is public
+# domain (NCBI/NLM); input is [query, "title. abstract"], one logit, higher = more relevant.
+PINNED_MODELS = {BIOMEDICAL_CROSS_ENCODER: "71caf65d4927987813984f54c284405a13fcca49"}
 
 
 @lru_cache(maxsize=2)
@@ -22,6 +29,9 @@ def _load(name: str, device: str):
     import torch
     from sentence_transformers import CrossEncoder
     torch.manual_seed(0)
+    if name in PINNED_MODELS:
+        return CrossEncoder(name, device=device, max_length=512, revision=PINNED_MODELS[name],
+                            model_kwargs={"use_safetensors": False})
     return CrossEncoder(name, device=device, max_length=512)
 
 
@@ -74,6 +84,6 @@ def load_reranker(*, model: Optional[str] = None, device: Optional[str] = None,
     if key in _FAILED:
         return None, RerankerStatus(False, _FAILED[key], name, device=device)
     from .dense import _hf_revision
-    revision = _hf_revision(name)
+    revision = PINNED_MODELS.get(name) or _hf_revision(name)
     return (CrossEncoderReranker(model_obj, name, device, batch_size, max_chars, revision),
             RerankerStatus(True, "active", name, revision, device, round((time.perf_counter() - started) * 1000, 1)))

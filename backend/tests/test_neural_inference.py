@@ -54,3 +54,13 @@ def test_real_pipeline_end_to_end(models):
     run = e.run("cardiac arrest survivors prognosis", mode="hybrid_rerank", limit=3)
     assert run.fallbacks == [] and run.results[0].doc_id == "mi"
     assert run.results[0].score_type == "cross_encoder_logit"
+
+
+def test_real_medcpt_loads_pinned_and_scores_relevant_pair_higher(models):
+    """MedCPT at the Phase 3.2 pinned revision, from .bin weights. Needs the model in the HF cache or network."""
+    from app.adaptive.rerank import BIOMEDICAL_CROSS_ENCODER, PINNED_MODELS, load_reranker
+    rr, rs = load_reranker(model=BIOMEDICAL_CROSS_ENCODER)
+    assert rs.available, rs.status
+    assert rs.revision == PINNED_MODELS[BIOMEDICAL_CROSS_ENCODER]
+    s = rr.score("prognosis of heart attack survivors", [f"{t}. {a}" for _, t, a in DOCS])
+    assert s[0] > s[1] and s[0] > s[2]
