@@ -4,8 +4,9 @@
 
 All selections were made on **validation splits only**: BEIR SciFact train (809 queries) and NFCorpus dev
 (324 queries). The configuration was frozen in `eval/results/phase3_2-frozen.json` and committed (`5aaf0bb`)
-before any Phase 3.2 test-set run. Each test split was then run **once**, from that commit with a clean tree:
-the result files record `git_commit 5aaf0bb`, `git_dirty false`. The independent routing suite was never used to change
+before any Phase 3.2 test-set run. Each test split was then run **once**, from that commit: both result files
+record `git_commit 5aaf0bb`. SciFact records `git_dirty false`; NFCorpus records `git_dirty true` because untracked
+files existed at the time (see §3: no tracked file differed from the commit). The independent routing suite was never used to change
 anything. Phase 3 and 3.1 result files are untouched; Phase 3.2 writes new files (`*-phase3_2*`).
 
 Real inference vs mocks: every number in this report comes from real models (bge-small-en-v1.5, MiniLM-L6/L12,
@@ -317,6 +318,8 @@ replace @50 (`adaptive_medcpt`).
 ## 11. Reproduce
 
 ```bash
+python eval/benchmark/datasets.py download scifact && python eval/benchmark/datasets.py download nfcorpus
+python eval/benchmark/datasets.py metadata scifact      # graph metadata for adaptive_kg and graph_eval
 .venv/bin/python eval/benchmark/experiments.py ce --variant medcpt-512 --device mps --pool 50
 .venv/bin/python eval/benchmark/experiments.py ce-extend --variant medcpt-512      # and minilm12-512, minilm6-512
 .venv/bin/python eval/benchmark/experiments.py agreement --variant medcpt-512 --device mps
@@ -331,6 +334,8 @@ replace @50 (`adaptive_medcpt`).
 .venv/bin/python eval/routing/evaluate.py --suite dev --label dev-phase3_2-final
 .venv/bin/python eval/benchmark/run_benchmark.py --dataset scifact --split test --tag phase3_2 \
     --systems hybrid,hybrid_combsum,hybrid_rerank_best,adaptive,adaptive_rrf,adaptive_kg,adaptive_medcpt
+.venv/bin/python eval/benchmark/run_benchmark.py --dataset nfcorpus --split test --tag phase3_2 \
+    --systems hybrid,hybrid_combsum,hybrid_rerank_best,adaptive,adaptive_rrf,adaptive_medcpt
 ```
 
 Seeds: 42 for experiments and significance; 20261217 for the independent suite. Environment: Python 3.12.7, torch
@@ -338,4 +343,4 @@ Seeds: 42 for experiments and significance; 20261217 for the independent suite. 
 revisions: bge-small `5c38ec7c…`, MiniLM-L6 `233902d2…`, MiniLM-L12 `7b023523…`, MedCPT `71caf65d…`. Models,
 datasets, caches and databases are not committed.
 
-Phase 4 has not been started.
+Phase 4 had not been started when this report was written.

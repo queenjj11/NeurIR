@@ -3,12 +3,13 @@
 **Current Date:** 2026-12-17
 **Overall progress:**
 - Phases 1 (foundation), 2 (scientific knowledge graph), 3 (adaptive multi-stage retrieval), 3.1 (retrieval optimisation and evaluation hardening) and 3.2 (final retrieval validation) are implemented, tested and benchmarked.
-- Of the five NeurIR 2.0 features, the knowledge graph and adaptive retrieval exist. Research intelligence, evolution and self-evaluation do not. A BEIR benchmark harness exists; Phase 6 will extend it.
+- Phase 4 was redefined as **project completion and release readiness**: no new features; integrated verification, defect fixes, consolidated documentation and a demo guide.
+- Of the five planned NeurIR 2.0 features, the knowledge graph and adaptive retrieval exist, plus a BEIR benchmark harness. Research intelligence (extraction, synthesis), research evolution and broader self-evaluation were **not built** and are out of scope for this release.
 
 **Branch:** `feature/neurir-2.0-research-intelligence`
 **Repository:** `~/Desktop/NeurIR/neurir/`
 **Schema version:** `0.8.0`
-**Tests:** 229 passed + 7 optional skipped (base env); 236/236 with real models including MedCPT (`.venv`, `NEURIR_RUN_NEURAL_TESTS=1`); 12/12 frontend unit; production build passes (run 2026-12-17)
+**Tests (2026-12-17, Phase 4):** 231 passed + 7 optional skipped (base env); 238/238 with real models including MedCPT and hnswlib (`.venv`, `NEURIR_RUN_NEURAL_TESTS=1`); 12/12 frontend unit; production build passes; clean-clone install verified
 
 ---
 
@@ -113,7 +114,28 @@ Selected on validation splits only, frozen in `eval/results/phase3_2-frozen.json
 
 Full report: `PHASE_3_2_COMPLETION.md`.
 
-## REMAINING: Phases 4–8 (not started)
+## COMPLETED: Phase 4 — Project Completion and Release Readiness ✅
+
+- **Audit and clean install**: a fresh clone installs with the documented commands. With only the base
+  requirements, the API starts, creates schema 0.8.0 and serves lexical search. The frontend installs with
+  `npm ci`, tests pass and the build succeeds.
+- **End-to-end verification** in a browser against the real backend and live sources:
+  - adaptive and classic search, and DOI, PMID, arXiv-ID, exact-title and author lookups;
+  - ranking explanations and source/year filters;
+  - graph build, entity search, paper details, related papers, citation fetch and expansion;
+  - opt-in MedCPT reranking; a missing model; all sources unreachable; backend down;
+  - persistence across restarts.
+- **Defects fixed**:
+  1. DOI, PMID and arXiv-ID queries returned no results when keyword search missed the record. They now fetch it directly.
+  2. Stored papers ignored the source filter.
+  3. The UI had no way to request reranking.
+  4. Fusion labels still said RRF.
+  5. `.env.example` described variables wrongly and disabled reranking.
+  6. The README described the pre-2.0 system.
+- **Documentation**: a rewritten `README.md`, a new `DEMO.md` and a corrected `.env.example`. The `git_dirty`
+  statement in `PHASE_3_2_COMPLETION.md` was corrected.
+
+## NOT BUILT: original Phases 4–8 scope (deferred)
 
 | Phase | Scope |
 |---|---|
@@ -123,7 +145,7 @@ Full report: `PHASE_3_2_COMPLETION.md`.
 | 7 | Integration and polish |
 | 8 | Final validation and report |
 
-Phase 4 has not been started. Phases 3 and 3.1 were implemented, evaluated and verified first, as required.
+None of the scope above is implemented. Phase 5 has not been started.
 
 ---
 
@@ -176,12 +198,14 @@ SQLite (backend/data/neurir_research.db, schema 0.8.0)
 
 Run each block from the repository root; the two servers go in separate terminals.
 
+See `README.md` §8 for the full instructions, including optional models. Minimal version:
+
 ```bash
-pip install -r backend/requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
 ```
 
 ```bash
-PYTHONPATH=backend python -m uvicorn app.main:app --port 8000
+cd backend && ../.venv/bin/python -m uvicorn app.main:app --port 8000
 ```
 
 ```bash
@@ -201,14 +225,14 @@ cd frontend && npm test && npm run build
 ```
 
 Expected:
-- 227 backend tests pass and 6 are skipped (opt-in real-inference tests and the optional hnswlib tests).
-- 10 frontend tests pass.
+- 231 backend tests pass and 7 are skipped (opt-in real-inference tests and the optional hnswlib tests).
+- 12 frontend tests pass.
 - The build exits 0.
 
 To run the real-model tests, install `backend/requirements-neural.txt` (the `.venv` used here was created with `--system-site-packages`), then:
 
 ```bash
-cd backend && NEURIR_RUN_NEURAL_TESTS=1 ../.venv/bin/python -m pytest tests -q
+cd backend && NEURIR_RUN_NEURAL_TESTS=1 ../.venv/bin/python -m pytest tests -q   # 238 pass
 ```
 
 ### API
@@ -231,12 +255,18 @@ cd backend && NEURIR_RUN_NEURAL_TESTS=1 ../.venv/bin/python -m pytest tests -q
 | Citations | On demand per paper; arXiv has no citation API; Crossref only lists open deposits |
 | Scale | `LIKE` search; traversal not benchmarked beyond ~180 papers |
 | Frontend tests | Pure model unit tests only; manual browser verification |
-| Reranking | Off by default (latency). MedCPT is opt-in: +0.046 on SciFact test (p=0.0002), no significant gain on NFCorpus; about 3.6 s per query on MPS and much more on CPU |
+| Reranking | Off by default (latency). MedCPT is opt-in: +0.046 on SciFact test (p=0.0002), no significant gain on NFCorpus; about 3.6 s per query on MPS and about 20 s on CPU. Sigmoid-saturated scores tie for strongly relevant papers (ties keep the prior order) |
 | Adaptive routing | Phase 3.2: +0.024 over hybrid on SciFact (p=0.0009, from CombSUM fusion), −0.003 on NFCorpus (n.s.). The routing machinery itself is neutral in ablations. Understanding generalises poorly to unseen phrasings (independent intent accuracy 0.557) |
 | Dense search | Exact by default. Optional HNSW; its recall is untested on a large real corpus |
 | Query understanding | Rule-based, English-only; coverage limited to the curated vocabulary |
 
 ## VERIFICATION STATUS (2026-12-17)
+
+- ✅ Phase 4:
+  - A clean clone installs and starts; schema 0.8.0 is created on first start.
+  - 231 + 7 skipped (base) and 238/238 (real models).
+  - 12/12 frontend tests and the build pass.
+  - End-to-end browser verification of search, lookups, graph, reranking and failure states (see `README.md` and `DEMO.md`).
 
 - ✅ Phase 3.2:
   - Validation experiments, a frozen config committed before the test runs, and one test run per dataset.

@@ -1,609 +1,268 @@
-
-<div align="center">
-
 # NeurIR
 
-### Scientific Literature Retrieval, Re-engineered.
+**Scientific literature search with inspectable ranking and a local knowledge graph.**
 
-**Find the papers. Understand the ranking. Measure the cost.**
-
-A hybrid scientific search engine combining explainable lexical retrieval, neural embeddings, and rank fusion — built to make research discovery more transparent, reproducible, and resource-aware.
-
-<br/>
-
-[![Python](https://img.shields.io/badge/Python-Backend-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-Frontend-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Typed_UI-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Retrieval](https://img.shields.io/badge/Retrieval-BM25_%2B_Dense-7057ff?style=flat-square)](#-inside-the-retrieval-engine)
-[![Embeddings](https://img.shields.io/badge/Embeddings-Ollama_%2B_Nomic-8A5CF6?style=flat-square)](https://ollama.com/library/nomic-embed-text)
-
-<br/>
-
-**[Explore the Architecture](#-system-architecture) · [Get Started](#-get-started) · [Retrieval Engine](#-inside-the-retrieval-engine) · [Evaluation](#-evaluation--green-ai) · [API Reference](#-api-reference)**
-
-</div>
+NeurIR is a research prototype. It searches arXiv, Europe PMC (PubMed) and Crossref live, ranks the results with
+lexical and neural retrieval, explains every rank, and stores papers you collect in a local knowledge graph of
+authors, institutions, concepts and citations. Its retrieval components are evaluated on two public BEIR benchmarks
+(SciFact and NFCorpus) with validation-only tuning and one run on each test set.
 
 ---
 
-## The Problem
+## 1. What NeurIR does
 
-Scientific literature is growing faster than researchers can manually explore it. Yet finding a useful paper is not simply a matter of matching keywords.
+- **Literature search** over three public sources at once, with source and year filters.
+- **Adaptive retrieval** (default): interprets the query (DOI, PMID, arXiv ID, exact title, author, comparison,
+  definition, dataset, recency, citation or open topic) and picks a retrieval strategy for it.
+- **Classic hybrid retrieval**: the original fixed pipeline (BM25, optional dense embeddings and cross-encoder,
+  reciprocal rank fusion), kept for comparison.
+- **Ranking explanations**: for every result, the lexical rank and score, the semantic rank and cosine, graph
+  signals, fusion contributions and, when used, the cross-encoder score and how far it moved the paper.
+- **Optional reranking** with a cross-encoder, including the biomedical **MedCPT** model.
+- **Knowledge graph**: build a local graph from a live search, then search entities, open paper details, expand
+  neighbours, see related papers, fetch citations and find paths between nodes.
+- **Find similar papers** from a pasted title or abstract, a **neural ranking lab** that compares rankers side by
+  side, an **efficiency report**, and a **system & evaluation** page.
+- **Degraded mode**: when a source, a model or the graph is unavailable, search continues with what remains and the
+  response says what was skipped and why.
 
-A query may contain a precise gene symbol, an algorithm name, or a technical acronym. Another relevant paper might describe the same concept using different terminology. Purely lexical systems can miss semantic relationships, while neural retrieval introduces its own scoring, explainability, and computational trade-offs.
+## 2. The problem it addresses
 
-**NeurIR investigates how these retrieval approaches can work together without hiding the reasoning behind the ranking.**
+Keyword search misses papers that use different terminology. Neural search finds them but is hard to inspect,
+and a single fixed pipeline treats a DOI lookup like an open research question. NeurIR combines lexical and
+semantic retrieval, chooses how to search from what the query asks for, and shows the evidence behind each rank,
+so a researcher can judge results rather than trust a score. The knowledge graph keeps the papers a researcher
+collects, with the provenance of every relationship.
 
-## What NeurIR Does
-
-NeurIR is a full-stack scientific-literature retrieval prototype that combines:
-
-- **Lexical retrieval** for terminology-sensitive, inspectable matching.
-- **Dense neural retrieval** for embedding-based semantic similarity.
-- **Reciprocal Rank Fusion (RRF)** for combining heterogeneous rankings.
-- **Per-query diagnostics** for inspecting component scores, ranking changes, and execution timing.
-- **Resource-aware telemetry** for exploring latency and estimated computational cost.
-
-The objective is not merely to return papers. It is to make the retrieval process inspectable enough to experiment with, evaluate, and improve.
-
----
-
-## ✨ Core Capabilities
-
-| Capability | Implementation |
-|---|---|
-| Multi-source literature search | Live public-source APIs, including arXiv and Europe PMC |
-| Lexical relevance | Custom, dependency-free Okapi BM25-style scoring |
-| Semantic retrieval | Local embeddings through Ollama and `nomic-embed-text` |
-| Hybrid ranking | Reciprocal Rank Fusion over available ranked lists |
-| Explainability | Query-term coverage, lexical components, evidence, and rank diagnostics |
-| Similar-paper discovery | Search using a supplied paper title or abstract |
-| Neural Retrieval Lab | Compare lexical, dense, optional cross-encoder, and hybrid rankings |
-| Operational telemetry | Request counts, latency, and assumption-based energy estimates |
-| Backend API | FastAPI, typed schemas, health checks, and interactive API documentation |
-| Evaluation workflow | Benchmark harness and guidance for relevance-based evaluation |
-
----
-
-## 🏗️ System Architecture
-
-NeurIR separates data acquisition, ranking, fusion, and presentation into distinct stages.
-
-```mermaid
-flowchart TD
-    USER["Researcher"] --> UI["React + TypeScript UI"]
-
-    UI --> API["FastAPI Backend"]
-
-    API --> SRC["Live Literature Sources"]
-    SRC --> ARX["arXiv"]
-    SRC --> PMC["Europe PMC"]
-    SRC --> CR["Crossref"]
-
-    ARX --> NORM["Shared Paper Schema"]
-    PMC --> NORM
-    CR --> NORM
-
-    NORM --> LEX["Lexical Retrieval<br/>Title BM25 + Abstract BM25<br/>+ Query-Term Coverage"]
-
-    NORM --> DENSE["Dense Retrieval<br/>Ollama + Nomic Embeddings<br/>+ Cosine Similarity"]
-
-    LEX --> FUSION["Reciprocal Rank Fusion"]
-    DENSE --> FUSION
-
-    FUSION --> RESULTS["Ranked Papers<br/>Metadata + Evidence + Diagnostics"]
-    RESULTS --> UI
-
-    API --> TELEMETRY["Latency + Estimated-Cost Telemetry"]
-```
-
-### Retrieval lifecycle
-
-1. **Acquire candidates** from the configured public literature sources.
-2. **Normalize records** into a shared paper schema.
-3. **Compute lexical relevance** using title and abstract BM25-style scores and query-term coverage.
-4. **Compute dense similarity** using a configured embedding provider, when available.
-5. **Fuse rankings** using Reciprocal Rank Fusion.
-6. **Return results** with paper metadata, source links, and available ranking diagnostics.
-7. **Record operational information** to help inspect request behaviour and computational estimates.
-
-The architecture keeps the retrieval components distinct so their contributions can be inspected rather than hidden inside a single opaque score.
-
-### Component responsibilities
-
-| Component | Responsibility |
-|---|---|
-| React frontend | Search interaction, result presentation, and evaluation views |
-| FastAPI routes | Request validation, orchestration, and API responses |
-| Source adapters | Fetch records from external literature services |
-| Shared paper schema | Normalize source-specific metadata |
-| Lexical ranker | Tokenize and score title/abstract relevance |
-| Dense retrieval client | Request embeddings and calculate similarity |
-| RRF fusion | Combine the available ranked lists |
-| Neural Retrieval Lab | Compare component rankings for individual queries |
-| Metrics module | Track request telemetry and estimate computational cost |
-| Evaluation harness | Support reproducible retrieval experiments |
-
----
-
-## 🧠 Inside the Retrieval Engine
-
-### 1. Lexical retrieval: explainable relevance
-
-NeurIR implements a lightweight Okapi BM25-style scorer without requiring the external `rank-bm25` package.
-
-Instead of treating every field equally, the current lexical score combines title relevance, abstract relevance, and query-term coverage.
-
-\[
-L(d,q)=0.55T(d,q)+0.30A(d,q)+0.15C(d,q)
-\]
-
-Where:
-
-- \(T(d,q)\) is the min–max-scaled title BM25 score.
-- \(A(d,q)\) is the min–max-scaled abstract BM25 score.
-- \(C(d,q)\) is the fraction of unique query terms appearing in the title or abstract.
-
-Current BM25 parameters:
-
-| Parameter | Value | Purpose |
-|---|---:|---|
-| \(k_1\) | 1.5 | Controls term-frequency saturation |
-| \(b\) | 0.75 | Controls document-length normalization |
-| Title weight | 0.55 | Gives greater weight to title matches |
-| Abstract weight | 0.30 | Accounts for contextual relevance |
-| Coverage weight | 0.15 | Rewards coverage of distinct query terms |
-
-The tokenizer preserves useful technical characters, including `+`, `.`, `#`, `_`, and `-`, which can matter in scientific and software terminology.
-
-#### Lexical scoring pipeline
+## 3. Architecture
 
 ```mermaid
 flowchart LR
-    Q["Search Query"] --> TOK["Tokenization"]
-    TOK --> TITLE["Title BM25"]
-    TOK --> ABSTRACT["Abstract BM25"]
-    TOK --> COVERAGE["Query-Term Coverage"]
-
-    TITLE --> TS["Scale Title Score"]
-    ABSTRACT --> AS["Scale Abstract Score"]
-
-    TS --> COMBINE["Weighted Combination"]
-    AS --> COMBINE
-    COVERAGE --> COMBINE
-
-    COMBINE --> L["Lexical Score L(d,q)"]
+    UI["React + Vite UI<br/>search · graph · lab"] -->|HTTP JSON| API["FastAPI backend"]
+    API --> SRC["Live sources<br/>arXiv · Europe PMC · Crossref"]
+    API --> ADP["Adaptive pipeline<br/>understanding → strategy → retrieval → fusion → optional rerank"]
+    API --> CLS["Classic hybrid pipeline"]
+    API --> KG["Knowledge graph<br/>(SQLite, migrations 0.1.0 → 0.8.0)"]
+    ADP --> MOD["Optional models<br/>bge-small · MiniLM · MedCPT"]
+    ADP <--> KG
 ```
 
-#### Why retain a lexical baseline?
+| Part | Location |
+|---|---|
+| API entry point, classic search, similar papers, lab, diagnostics | `backend/app/main.py`, `retrieval.py`, `sources.py` |
+| Adaptive retrieval (`/api/adaptive/*`) | `backend/app/adaptive/` |
+| Knowledge graph (`/api/graph/*`) | `backend/app/graph/`, `backend/app/database.py`, `backend/app/migrations/` |
+| Frontend | `frontend/src/` (`App.tsx`, `adaptive/`, `graph/`) |
+| Benchmarks and routing evaluation | `eval/benchmark/`, `eval/routing/`, results in `eval/results/` |
+| Fine-tuning scripts (not used by the app) | `experiments/` |
 
-- **Terminology sensitivity:** scientific search frequently depends on exact methods, acronyms, model names, and gene symbols.
-- **Interpretability:** matched terms and component scores help explain why a paper ranked.
-- **Efficiency:** the basic lexical scorer avoids a heavyweight neural inference dependency.
-- **Robustness:** lexical retrieval remains useful when the dense provider is unavailable.
-- **Experimental value:** a transparent baseline makes it possible to measure what semantic retrieval actually adds.
+## 4. Main features and where to find them
 
-BM25 is not a complete solution to semantic search. It is a lightweight, inspectable baseline against which more complex retrieval methods can be evaluated.
+| Feature | UI | API |
+|---|---|---|
+| Adaptive search with explanations | Literature search → Retrieval: Adaptive | `GET /api/adaptive/search` |
+| Classic hybrid search | Literature search → Retrieval: Classic hybrid | `GET /api/search` |
+| Optional reranking | "Rerank top results (slower)" | `rerank=true` |
+| Query interpretation only | Shown above adaptive results | `GET /api/adaptive/interpret` |
+| Knowledge graph | Knowledge graph tab | `/api/graph/ingest/search`, `/search`, `/nodes/{id}`, `/neighborhood`, `/papers/{id}/related`, `/papers/{id}/citations[/fetch]`, `/connection` |
+| Similar papers | Find similar papers | `POST /api/similar` |
+| Ranking lab | Neural ranking lab | `GET /api/lab` |
+| Health, models, schema version | System & evaluation | `GET /health`, `/api/diagnostics`, `/api/adaptive/status` |
 
-### 2. Dense retrieval: neural representations
+Interactive API documentation is at `http://localhost:8000/docs` when the backend runs.
 
-NeurIR can use **Ollama with `nomic-embed-text`** to generate embedding vectors locally.
+## 5. Technologies and models
 
-The query and each candidate paper's title/abstract text are encoded, and cosine similarity is used to compare their representations.
+- **Backend**: Python 3.12 (tested with 3.12.7), FastAPI, Uvicorn, HTTPX, Pydantic, SQLite (WAL mode).
+- **Frontend**: React 18, TypeScript, Vite 5, Cytoscape.js; tests with Vitest. Node.js 20 or newer.
+- **Optional neural stack** (`backend/requirements-neural.txt`): sentence-transformers 5.x with PyTorch, and hnswlib.
+  Verified with torch 2.14.0, transformers 5.27.1, sentence-transformers 5.7.0.
 
-For Nomic's retrieval format, the inputs use task-specific prefixes:
+| Model | Role | Revision | Licence | Default? |
+|---|---|---|---|---|
+| `BAAI/bge-small-en-v1.5` | Adaptive dense retrieval | `5c38ec7c…` | MIT | Yes, when the neural stack is installed |
+| `cross-encoder/ms-marco-MiniLM-L-6-v2` | Reranker when reranking is requested | `233902d2…` (benchmarks) | Apache-2.0 | Only on request |
+| `ncbi/MedCPT-Cross-Encoder` | Biomedical reranker | `71caf65d4927987813984f54c284405a13fcca49` (pinned in code) | Public domain (NCBI/NLM) | Only on request, with `NEURIR_ADAPTIVE_CROSS_ENCODER_MODEL` |
+| `nomic-embed-text` via Ollama | Classic-mode dense retrieval | — | Apache-2.0 | Only if Ollama runs |
 
-```text
-Query:
-search_query: graph neural networks for drug discovery
+Models download from Hugging Face on first use and are cached outside the repository. Nothing is downloaded by
+the base install. No API keys are needed.
 
-Candidate:
-search_document: title and abstract of a scientific paper
-```
+## 6. How retrieval works
 
-The dense retrieval workflow is:
+**Adaptive retrieval** (`backend/app/adaptive/`):
 
-```mermaid
-flowchart TD
-    Q["Research Query"] --> QP["search_query: ..."]
-    D["Candidate Title + Abstract"] --> DP["search_document: ..."]
+1. **Candidates.** The query is sent to the selected sources (30 per source). A DOI, PMID or arXiv ID is also
+   fetched directly by identifier. Papers stored in the knowledge graph join the candidate set, deduplicated by
+   identifier.
+2. **Understanding.** Rule-based parsing detects identifiers, quoted or exact titles, authors, years, acronyms,
+   methods and datasets, and assigns one of nine intents.
+3. **Strategy.** The intent selects a strategy (`identifier_lookup`, `known_item`, `author`, `comparative`,
+   `semantic`, `structured`, `hybrid_technical`, `citation`, `hybrid_default`), which sets list weights, query
+   expansion and graph use.
+4. **Retrieval.** BM25F over title, abstract and metadata; dense cosine similarity with bge-small (exact search by
+   default); exact identifier, title and author lookups; graph signals in targeted strategies.
+5. **Fusion.** Topical strategies use min-max-normalised score fusion (CombSUM). Identifier, title and author
+   lookups use weighted reciprocal rank fusion (RRF), because their lists give every hit the same score.
+6. **Optional reranking.** On request, a cross-encoder reorders the top 50. It is off by default because it adds
+   seconds per query.
 
-    QP --> MODEL["Ollama Embedding API<br/>nomic-embed-text"]
-    DP --> MODEL
+Each response records the stages run, their timings, the models and revisions, and every fallback
+(`dense_unavailable:…`, `rerank_unavailable:…`, `source_unavailable:…`).
 
-    MODEL --> QV["Query Vector"]
-    MODEL --> DV["Document Vectors"]
+**Classic hybrid** (`backend/app/retrieval.py`) ranks with BM25 plus a coverage score, optional dense embeddings
+(Ollama or sentence-transformers) and an optional cross-encoder, and fuses the lists with RRF (k = 60).
 
-    QV --> COS["Cosine Similarity"]
-    DV --> COS
+## 7. How the knowledge graph works
 
-    COS --> RANK["Dense Ranked List"]
-```
+- **Nodes**: papers, authors, institutions, concepts, methodologies and datasets.
+- **Relationships**: cites, authored by, affiliated with, studies, uses method, uses dataset, plus asserted relations
+  (related to, extends, contradicts) that the schema supports but nothing produces yet.
+- **Building**: "Build graph" runs a live search and stores the records. Papers are merged only through shared
+  identifiers (DOI, PMID, PMCID, arXiv ID); uncertain matches go to a review queue, never to an automatic merge.
+- **Provenance**: every relationship records the source that reported it. Concepts come from provider metadata.
+  Methods and datasets are gazetteer mentions in abstracts and are marked unverified (dashed in the UI).
+- **Citations** are fetched on demand per paper from Europe PMC and Crossref. arXiv has no citation API.
+- **Exploration**: neighbourhood expansion, related papers by shared neighbours, citation networks, paths between nodes.
+- **Storage**: SQLite at `backend/data/neurir_research.db` by default (`NEURIR_DB_PATH` to change it). Every API start
+  applies pending migrations. The current schema is 0.8.0.
 
-This is **pretrained bi-encoder inference**, not model training or fine-tuning by NeurIR.
+## 8. Install and run
 
-The model runs through Ollama rather than being loaded into the Python backend. This keeps the default dense implementation independent of PyTorch and NumPy in the backend's embedding path.
-
-**Runtime requirement:** genuine dense scores require Ollama to be available and the configured embedding model to be installed. If the provider is unavailable, NeurIR should report that status rather than fabricate scores.
-
-### 3. Hybrid retrieval: Reciprocal Rank Fusion
-
-BM25 scores and cosine similarities are not naturally calibrated to the same scale. Directly adding them can make the hybrid score sensitive to arbitrary differences in score magnitude.
-
-NeurIR uses Reciprocal Rank Fusion to combine the available rankings.
-
-\[
-\operatorname{RRF}(d)=
-\sum_{r\in R}
-\frac{1}{k+\operatorname{rank}_r(d)}
-\]
-
-Where:
-
-- \(d\) is a candidate document.
-- \(R\) is the set of available ranked lists.
-- \(\operatorname{rank}_r(d)\) is the document's position in ranking \(r\).
-- \(k=60\) is the current RRF constant.
-
-```mermaid
-flowchart LR
-    L["Lexical Ranking"] --> RRF["Reciprocal Rank Fusion<br/>k = 60"]
-    D["Dense Ranking"] --> RRF
-    RRF --> H["Hybrid Ranked List"]
-```
-
-RRF combines **rank positions**, not raw model scores. This provides a practical fusion baseline when the component scores have different scales.
-
-It does not guarantee that the fused ranking is more relevant. That must be tested using a fixed query set and relevance judgments.
-
-### 4. Optional cross-encoder reranking
-
-The Neural Retrieval Lab can also compare an optional cross-encoder when its provider and dependencies are available.
-
-Unlike a bi-encoder, which encodes the query and candidate documents separately, a cross-encoder evaluates a query–document pair jointly. This can provide a stronger relevance signal for a smaller candidate pool, at the cost of additional computation per pair.
-
-The cross-encoder is an optional experimental component. It is not required for the default Ollama-based dense retrieval path, and compatibility depends on the installed dependencies and Python environment.
-
----
-
-## 🚀 Get Started
-
-### Prerequisites
-
-- Git
-- Python compatible with the dependencies in `backend/requirements.txt`
-- Node.js 20 or newer and npm
-- Optional: [Ollama](https://ollama.com/download) for local dense embeddings
-- Optional: Docker Desktop with a working Docker Engine
-
-### 1. Clone the repository
+Requirements: Git, Python 3.12, Node.js 20+ and npm. Commands are for macOS or Linux. On Windows, use
+`setup-windows.ps1` (see `PYTHON-COMPATIBILITY.md`) and `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
 
 ```bash
-git clone https://github.com/sehersiddiqui/NeurIR.git
+git clone https://github.com/queenjj11/NeurIR.git
 cd NeurIR
+git checkout feature/neurir-2.0-research-intelligence
 ```
 
-### 2. Start the backend
-
-Open PowerShell in the repository root:
-
-```powershell
-cd backend
-
-python -m venv .venv
-
-.\.venv\Scripts\Activate.ps1
-
-python -m pip install --upgrade pip
-
-python -m pip install -r requirements.txt
-
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-If PowerShell blocks virtual-environment activation, run the environment's Python directly:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
-```
-
-The backend provides:
-
-| Resource | URL |
-|---|---|
-| API base | `http://localhost:8000` |
-| Interactive API documentation | `http://localhost:8000/docs` |
-| Health check | `http://localhost:8000/health` |
-
-### 3. Start the frontend
-
-Open a **second terminal** at the repository root:
-
-```powershell
-cd frontend
-
-npm install
-
-npm run dev
-```
-
-Open the local URL printed by Vite, typically:
-
-`http://localhost:5173`
-
-The frontend expects the backend at `http://localhost:8000` by default. Set `VITE_API_BASE` if the backend uses a different address.
-
-### 4. Optional: use Docker Compose
-
-From the repository root:
+**Backend.** The base install gives lexical search, the knowledge graph and every API endpoint:
 
 ```bash
-docker compose up --build
+python3 -m venv .venv
+.venv/bin/pip install -r backend/requirements-dev.txt
 ```
 
-Then open:
-
-- Frontend: `http://localhost:5173`
-- API documentation: `http://localhost:8000/docs`
-
-Docker Compose requires Docker Desktop's Linux engine or a compatible Docker Engine to be running.
-
----
-
-## ⚡ Enable Local Neural Embeddings
-
-The lexical retrieval path can work without Ollama. To enable dense retrieval:
-
-### Step 1 — Install Ollama
-
-Download and install it from [ollama.com/download](https://ollama.com/download).
-
-### Step 2 — Download the embedding model
-
-```powershell
-ollama pull nomic-embed-text
-```
-
-Verify that it is installed:
-
-```powershell
-ollama list
-```
-
-### Step 3 — Configure NeurIR
-
-From the `backend/` directory, set these variables in the same PowerShell session used to start the backend:
-
-```powershell
-$env:NEURIR_DENSE_ENABLED = "true"
-$env:NEURIR_EMBEDDING_PROVIDER = "ollama"
-$env:NEURIR_EMBEDDING_MODEL = "nomic-embed-text"
-$env:NEURIR_OLLAMA_URL = "http://127.0.0.1:11434"
-
-python -m uvicorn app.main:app --reload --port 8000
-```
-
-### Step 4 — Verify dense retrieval
-
-Run a search, then inspect **System & evaluation** in the UI or open:
-
-`http://localhost:8000/api/lab?q=graph+neural+networks+for+drug+discovery`
-
-Check that:
-
-- Dense retrieval reports an active status.
-- The selected provider/model is `ollama:nomic-embed-text`.
-- Dense scores and ranks are populated.
-
-The first inference may take longer while the model loads.
-
-If Ollama is unavailable, inspect the reported status and failure reason. Missing dense results must not be interpreted as a valid zero similarity.
-
-SentenceTransformers is an alternative provider in environments where its dependencies are compatible.
-
----
-
-## 🧪 Neural Retrieval Lab
-
-The Neural Retrieval Lab exposes a per-query comparison through:
-
-`GET /api/lab?q=...`
-
-It compares available ranking approaches over the **same live candidate set**.
-
-| Retrieval mode | What it helps investigate |
-|---|---|
-| Lexical | How well term-based ranking performs |
-| Dense | How embedding similarity orders the candidates |
-| Cross-encoder | How optional pairwise relevance scoring changes the order |
-| Hybrid RRF | How rank fusion combines the available rankings |
-
-The lab can expose:
-
-- Candidate ranks and component signals
-- Matched and unmatched query terms
-- Lexical, dense, and fused ranking information
-- Rank changes relative to lexical retrieval
-- Component timing
-- Reasons a model component is unavailable
-
-This makes it possible to inspect individual queries and identify cases where lexical and semantic retrieval disagree.
-
-**Important distinction:** a ranking change is a diagnostic, not evidence of a quality improvement. Establishing an improvement requires relevance judgments and a controlled benchmark.
-
----
-
-## 📊 Evaluation & Green AI
-
-NeurIR separates **operational telemetry** from **retrieval effectiveness**.
-
-### Operational telemetry
-
-The application tracks request-level information such as:
-
-- Request counts
-- Latency
-- Candidate and source counts where available
-- Component timing and ranking diagnostics
-- Estimated energy use and associated emissions
-
-The metrics endpoint is:
-
-`GET /api/metrics`
-
-### Retrieval-quality evaluation
-
-To evaluate whether a ranking method is genuinely better, use a fixed query set with human relevance judgments, or a documented benchmark such as [BEIR](https://arxiv.org/abs/2104.08663).
-
-| Metric | What it measures |
-|---|---|
-| **nDCG@10** | Ranking quality near the top of the results, including graded relevance |
-| **MRR@10** | Position of the first relevant result |
-| **Recall@K** | Fraction of relevant documents retrieved in the top K |
-| **MAP** | Average precision across the evaluated query set |
-
-A reproducible experiment should compare lexical-only, dense-only, hybrid RRF, and optional reranking using the same candidates and evaluation protocol.
-
-Also record:
-
-- Model and software versions
-- Dataset or source snapshot
-- Query set and relevance judgments
-- p50, p95, and p99 latency
-- Memory use and index size where applicable
-- Hardware and runtime configuration
-- Failure cases and uncertainty
-
-The project includes an evaluation harness; see [`eval/README.md`](eval/README.md).
-
-### 🌱 Green AI measurement
-
-The current metrics module estimates CPU energy from a configurable power assumption. Estimated Wh and gCO₂e are **not hardware-metered measurements** and must not be presented as measured carbon results.
-
-For more rigorous energy reporting, consider hardware-backed instrumentation such as Intel RAPL where supported, or tools such as CodeCarbon with clearly documented boundaries.
-
-A defensible report should specify:
-
-- Hardware and software configuration
-- Grid emissions factor
-- Idle-baseline treatment
-- Warm-up and repeated-trial policy
-- Measurement boundaries and uncertainty
-
-Configuration variables include:
-
-```text
-NEURIR_CPU_WATTS
-NEURIR_GRID_GCO2_PER_KWH
-```
-
-The proposed million-document corpus and high-throughput targets are future scaling goals. The current live-API architecture does not, by itself, establish those capabilities.
-
----
-
-## 📡 API Reference
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/health` | Health check |
-| `GET` | `/api/search?q=...&source=all&year_from=2020&limit=20` | Search supported literature sources |
-| `POST` | `/api/similar` | Discover papers related to a supplied title or abstract |
-| `GET` | `/api/metrics` | Request telemetry and estimated-cost metrics |
-| `GET` | `/api/benchmarks/sample` | Sample benchmark/harness endpoint |
-| `GET` | `/api/lab?q=...` | Compare rankings and inspect diagnostics |
-
-### Example: paper-as-query
+Optional: dense retrieval, reranking and HNSW (several GB, includes PyTorch):
 
 ```bash
-curl -X POST "http://localhost:8000/api/similar" \
-  -H "Content-Type: application/json" \
-  -d '{"text":"Graph neural networks for molecular property prediction","limit":10}'
+.venv/bin/pip install -r backend/requirements-neural.txt
 ```
 
-For authoritative request and response schemas, start the backend and open:
+Optional configuration (see the comments in `.env.example`; no variable is required):
 
-`http://localhost:8000/docs`
+```bash
+cp .env.example .env
+set -a; source .env; set +a
+```
 
----
+Start the API. The database and its schema are created on first start:
 
-## ⚖️ Engineering Decisions & Trade-offs
+```bash
+cd backend && ../.venv/bin/python -m uvicorn app.main:app --port 8000
+```
 
-| Decision | Rationale | Trade-off |
+Check it at `http://localhost:8000/health` and `http://localhost:8000/api/diagnostics` (expect `schema_version`
+`0.8.0`).
+
+**Frontend.** In a second terminal, from the repository root:
+
+```bash
+cd frontend && npm ci && npm run dev
+```
+
+Open `http://localhost:5173`. The UI expects the API at `http://localhost:8000`; set `VITE_API_BASE` to change it.
+
+**Optional: MedCPT reranking.** Download the model once while online:
+
+```bash
+.venv/bin/python -c "from sentence_transformers import CrossEncoder; CrossEncoder('ncbi/MedCPT-Cross-Encoder', revision='71caf65d4927987813984f54c284405a13fcca49', model_kwargs={'use_safetensors': False})"
+```
+
+Then start the API with `NEURIR_ADAPTIVE_CROSS_ENCODER_MODEL=ncbi/MedCPT-Cross-Encoder` (and `NEURIR_DEVICE=mps` on
+Apple silicon, or `cuda`), and tick "Rerank top results" in the UI. If the model cannot be loaded, the search still
+runs and reports `rerank_unavailable`.
+
+**Docker.** `docker compose up --build` starts a lexical-only API and the UI, with the database in a named volume.
+The Docker setup has not been run in this project's verification (no Docker on the test machine).
+
+**What happens when something is missing**
+
+| Missing | Behaviour |
+|---|---|
+| Neural packages or model weights | Adaptive search runs lexical-only and reports `dense_unavailable` / `rerank_unavailable` |
+| One literature source fails | The other sources and stored papers are used; the UI names the failed source |
+| All sources fail and the graph is empty | HTTP 502 naming each failed source |
+| Nothing matches | HTTP 404, shown as "No results" |
+| Backend not running | The UI shows "Could not reach the NeurIR API at …" |
+| Ollama not running (classic mode) | Classic search falls back to lexical ranking and says so |
+| Database cannot migrate | The API refuses to start and logs the failing migration |
+
+**Tests**
+
+```bash
+PYTHONPATH=backend .venv/bin/python -m pytest backend/tests -q                 # unit and API tests
+PYTHONPATH=backend NEURIR_RUN_NEURAL_TESTS=1 .venv/bin/python -m pytest backend/tests -q   # plus real models and hnswlib
+cd frontend && npm test && npm run build
+```
+
+## 9. How to evaluate it
+
+All benchmark code is in `eval/`. See `eval/README.md` for every script and command.
+
+- **Data**: BEIR SciFact and NFCorpus, downloaded and checksum-verified into `eval/data/` (not committed), with the
+  datasets' own relevance judgments. NeurIR creates no relevance labels.
+- **Protocol**: choices are made on **validation** splits only (SciFact train, 809 queries; NFCorpus dev, 324),
+  frozen in a committed file (`eval/results/phase3_1-frozen.json`, `phase3_2-frozen.json`), then each **test** split
+  (SciFact 300, NFCorpus 323) is run once.
+- **Statistics**: paired randomisation tests (10,000 permutations on test, seed 42) and 95% bootstrap intervals.
+- **Routing**: a development suite (334 generated + 51 hand-written cases) that was used to build the rules, and
+  an **independent** suite (410 generated + 48 hand-written = 458 cases) that was never used to change anything.
+
+**Test-set results (nDCG@10)**
+
+| System | SciFact | NFCorpus |
 |---|---|---|
-| Live literature APIs | Fresh metadata without shipping a massive corpus | Provider latency, rate limits, availability, and limited candidate pools |
-| Custom BM25-style scorer | Lightweight, dependency-free, and inspectable | Not a replacement for a production inverted index |
-| Ollama embedding service | Real local neural inference without loading a heavy ML stack into the backend | Requires a separate service and model download |
-| Reciprocal Rank Fusion | Combines rankings without assuming raw scores are calibrated | Fusion still requires empirical evaluation |
-| FastAPI + Pydantic | Typed contracts and interactive API documentation | Production deployment needs further hardening |
-| Explicit cost estimates | Makes assumptions visible | Does not replace hardware-metered energy measurements |
-| Optional cross-encoder | Enables reranking experiments without making it a mandatory dependency | Higher inference cost and environment-dependent compatibility |
+| BM25F | 0.702 | 0.327 |
+| Dense (bge-small) | 0.708 | 0.342 |
+| Hybrid, RRF | 0.724 | 0.363 |
+| Hybrid, CombSUM | 0.744 | 0.365 |
+| Adaptive, Phase 3.1 (RRF) | 0.731 | 0.354 |
+| **Adaptive, current default** | **0.748** (vs hybrid RRF +0.024, p=0.0009) | 0.360 (vs hybrid RRF −0.003, p=0.48) |
+| Adaptive + MedCPT rerank (opt-in) | **0.795** (vs adaptive +0.046, p=0.0002) | 0.364 (vs adaptive +0.005, p=0.51) |
+
+- On SciFact, the adaptive default beats the RRF hybrid, but not the CombSUM hybrid (+0.005, p=0.23). The gain
+  comes from score fusion; ablations of routing, expansion and strategy weights changed nothing significantly.
+- On NFCorpus, no system differs significantly from the RRF hybrid.
+- MedCPT's gain is established for SciFact only.
+- Query routing on the independent suite reaches 0.557 intent accuracy and 0.490 routing accuracy, against 0.821
+  and 0.809 on the in-sample development suite.
+
+Full reports: `PHASE_3_COMPLETION.md`, `PHASE_3_1_COMPLETION.md`, `PHASE_3_2_COMPLETION.md`.
+
+## 10. Known limitations
+
+- **Two benchmarks, both biomedical or scientific claims.** Results may not transfer to other fields or query styles.
+- **Query understanding is rule-based and English-only.** It generalises poorly to new phrasings, e.g. "pubmed N"
+  (0/8) or "publications of X" (0/9) on the independent suite. Exact titles are still found by the title lookup.
+- **MedCPT** is slow (about 3.6 s per query on an Apple M3 GPU, around 20 s on CPU, 3 GB memory) and helped only on
+  SciFact. It was trained on PubMed search logs, so overlap with these PubMed-based benchmarks cannot be ruled out.
+  Its scores pass through a sigmoid that saturates for strongly relevant papers: on the validation splits 1–3% of
+  pairs score ≈1.0, and 12% (SciFact) to 30% (NFCorpus) of queries have tied top scores. Ties keep the pre-rerank
+  order. This is the configuration that was evaluated; raw logits were not tested.
+- **Knowledge graph**: no measurable effect on ranking. For finding co-relevant papers, dense similarity
+  (recall@20 0.91) beats graph relations (0.49), on 77 claims and 306 pairs. Concepts depend on provider metadata,
+  methods and datasets are unverified mentions, citations are sparse, and the asserted relations have no producer.
+- **Live sources** have rate limits and outages; Europe PMC timed out repeatedly during testing. Results change as
+  the sources change, so live searches are not reproducible.
+- **Scale**: the graph uses SQLite `LIKE` search and has been exercised with hundreds of papers, not millions.
+- **Not verified**: Docker Compose, Windows setup, browsers other than the built-in Chromium-based test browser.
+- **Licence**: the repository has no `LICENSE` file. Add one before public release. Source metadata and abstracts
+  remain subject to each provider's terms.
 
 ---
 
-## 🗺️ Roadmap
-
-- [ ] Establish a fixed, relevance-labelled scientific query set.
-- [ ] Publish query relevance judgments and evaluation methodology.
-- [ ] Benchmark lexical, dense, hybrid, and reranked configurations.
-- [ ] Investigate retrieval failures and query categories where methods disagree.
-- [ ] Build a larger local corpus from supported bulk metadata sources.
-- [ ] Introduce dedicated lexical and vector indexes for scalable retrieval.
-- [ ] Load-test under a documented workload and report p50/p95/p99 latency.
-- [ ] Add hardware-backed energy measurement and uncertainty reporting.
-- [ ] Publish reproducible experiments with source snapshots, model versions, and configuration.
-
----
-
-## 🔐 Data, Privacy & Responsible Use
-
-- NeurIR queries external public literature services subject to their terms, rate limits, and availability.
-- Metadata and abstracts remain subject to the policies of their respective sources and publishers.
-- The repository does not bundle full-text PDFs.
-- Do not commit API credentials, `.env` files, virtual environments, local model artifacts, or downloaded datasets.
-- Answer synthesis is intentionally outside the current scope until retrieval quality and attribution can be evaluated reliably.
-
----
-
-## 📚 References
-
-**Scientific literature APIs**
-
-- [arXiv API User Manual](https://github.com/arXiv/arxiv-docs/blob/develop/source/help/api/user-manual.md)
-- [Europe PMC REST API](https://europepmc.org/RestfulWebService)
-- [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/)
-
-**Neural retrieval**
-
-- [Ollama Embeddings Documentation](https://github.com/ollama/ollama/blob/main/docs/capabilities/embeddings.mdx)
-- [Nomic Embed Text on Ollama](https://ollama.com/library/nomic-embed-text)
-- [BEIR: A Heterogeneous Benchmark for Information Retrieval](https://arxiv.org/abs/2104.08663)
-
----
-
-## 🤝 Contributing
-
-Issues, bug reports, and reproducible experiments are welcome.
-
-When proposing a ranking change, include the query, candidate context, configuration, and evaluation method where possible. Prefer controlled experiments over claims based on a few hand-picked examples.
-
-The most valuable improvements make one or more of the following measurably better:
-
-**Relevance · Latency · Explainability · Reproducibility · Resource Efficiency**
-
----
-
-## 📄 License
-
-The project code is described as MIT licensed. Consult the repository's `LICENSE` file for the exact license text.
-
-External literature metadata and abstracts remain subject to their respective source terms and policies.
-
-<div align="center">
-
----
-
-**NeurIR** · Scientific search with inspectable ranking decisions.
-
-</div>
+A step-by-step demonstration is in `DEMO.md`. Development history: `PHASE_0_AUDIT.md` through
+`PHASE_3_2_COMPLETION.md`, and `IMPLEMENTATION_STATUS.md` for the current state.

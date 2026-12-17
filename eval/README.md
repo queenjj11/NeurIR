@@ -100,6 +100,21 @@ test split once (`--tag phase3_2`). Phase 3 and 3.1 result files are kept unchan
 | `benchmark/nfcorpus_recall.py` | `results/phase3_2-nfcorpus-recall.md`: where adaptive loses candidate recall on NFCorpus |
 | `benchmark/graph_eval.py` | `results/phase3_2-graph-eval.md`: graph exploration (BEIR co-relevance) separately from ranking |
 | `routing/build_independent.py`, `routing/evaluate.py --suite independent` | `results/routing-independent-final.md`: the independent routing suite (never used for tuning) |
+
+**Routing suite sizes.** The independent suite has **458 cases**: 410 generated from SciFact and Semantic Scholar
+metadata (`routing/independent_metadata.jsonl`) and 48 hand-written (`routing/independent_hand.jsonl`). Reports
+that say "48" refer to the hand-written part only. The development suite has 385 cases: 334 generated and 51
+hand-written (`cases_metadata.jsonl`, `cases_hand.jsonl`). Label checks are in `routing/INDEPENDENT_VERIFICATION.md`.
+
+**Three kinds of evaluation, kept apart.**
+- *Validation* (SciFact train, NFCorpus dev): used for every choice. Its numbers are optimistic.
+- *Test* (SciFact test, NFCorpus test): run once per phase after freezing. These are the numbers to report.
+- *Independent routing suite*: query-understanding accuracy on phrasings the rules were not built from. The
+  development suite is in-sample.
+
+**Run integrity.** `nfcorpus-test-phase3_2.json` records `git_dirty: true`. When it ran, the tree had untracked files
+(the SciFact result files from the first run and a draft report). No tracked file differed from commit `5aaf0bb`,
+which both test files record.
 | `benchmark/run_benchmark.py --split test --tag phase3_2` | `results/<ds>-test-phase3_2.md`, including `adaptive_rrf` (Phase 3.1 adaptive) and `adaptive_medcpt` |
 
 `--medcpt-device` (default `mps`) applies to MedCPT only. Dense retrieval stays on CPU, as in Phase 3.1.
