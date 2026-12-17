@@ -116,7 +116,7 @@ function ResultCard({ paper, r, saved, onToggle }: { paper: ResultPaper; r: Retr
           <div><span>FUSION SCORE</span><strong>{formatScore(r.rrf_score, 5)}</strong></div>
           <div><span>CROSS-ENCODER</span><strong>{r.rerank_score == null ? 'not reranked' : `${formatScore(r.rerank_score, 2)} (from #${r.rank_before_rerank})`}</strong></div>
         </div>
-        <p className="ad-note">RRF contributions: {Object.entries(r.rrf_contributions).map(([k, c]) => `${k} #${c.rank} × ${c.weight} → ${c.contribution.toFixed(5)}`).join(' · ') || 'none'}</p>
+        <p className="ad-note">Fusion contributions: {Object.entries(r.rrf_contributions).map(([k, c]) => `${k} #${c.rank} × ${c.weight} → ${c.contribution.toFixed(5)}`).join(' · ') || 'none'}</p>
       </details>
       <div className="paper-footer">{link && <a href={link} target="_blank" rel="noreferrer">Read at source ↗</a>}
         <button className={saved ? 'save-button saved' : 'save-button'} onClick={onToggle}>{saved ? 'Saved' : 'Save paper'}</button>

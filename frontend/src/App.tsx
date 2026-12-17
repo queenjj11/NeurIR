@@ -29,6 +29,7 @@ export default function App() {
   const [savedPapers,setSavedPapers] = useState<Paper[]>(()=>{try{return JSON.parse(sessionStorage.getItem('neurir-saved-papers')||'[]') as Paper[]}catch{return [];}});
   const [showSaved,setShowSaved] = useState(false);
   const [retrievalMode,setRetrievalMode] = useState<'adaptive'|'classic'>('adaptive');
+  const [rerank,setRerank] = useState(false);
   const [adaptiveData,setAdaptiveData] = useState<AdaptiveResponse|null>(null);
 
   useEffect(()=>{fetch(`${API}/api/metrics`).then(r=>r.json()).then(setMetrics).catch(()=>{});},[]);
@@ -41,6 +42,7 @@ export default function App() {
     if(yearTo) params.set('year_to',yearTo);
     try {
       if(retrievalMode==='adaptive'){
+        if(rerank) params.set('rerank','true');
         setAdaptiveData(await adaptiveSearch(API, params));
         fetch(`${API}/api/metrics`).then(x=>x.json()).then(setMetrics).catch(()=>{});
         return;
@@ -108,7 +110,8 @@ export default function App() {
             <label>Year from <input type="number" min="1900" max="2100" placeholder="Any" value={yearFrom} onChange={e=>setYearFrom(e.target.value)}/></label>
             <label>Year to <input type="number" min="1900" max="2100" placeholder="Any" value={yearTo} onChange={e=>setYearTo(e.target.value)}/></label>
             <label className="mode-toggle">Retrieval <select aria-label="Retrieval mode" value={retrievalMode} onChange={e=>setRetrievalMode(e.target.value as 'adaptive'|'classic')}><option value="adaptive">Adaptive (query-aware)</option><option value="classic">Classic hybrid</option></select></label>
-            <span className="filter-note">{retrievalMode==='adaptive'?'Understanding · BM25F + bi-encoder · RRF · identifier, title and author lookups':'Lexical retrieval · RRF fusion'}</span>
+            {retrievalMode==='adaptive' && <label className="mode-toggle" title="Reorders the top 50 with a cross-encoder (NEURIR_ADAPTIVE_CROSS_ENCODER_MODEL). Adds seconds per query; reported as unavailable if the model is not installed."><input type="checkbox" checked={rerank} onChange={e=>setRerank(e.target.checked)}/> Rerank top results (slower)</label>}
+            <span className="filter-note">{retrievalMode==='adaptive'?'Understanding · BM25F + bi-encoder · CombSUM or RRF fusion · identifier, title and author lookups':'Lexical retrieval · RRF fusion'}</span>
           </div>
         </form>
         {!data && !adaptiveData && !loading && <div className="example-row"><span>TRY A SEARCH</span>{examples.map(x=><button key={x} onClick={()=>{setQuery(x);runSearch(x)}}>{x}</button>)}</div>}
@@ -142,7 +145,7 @@ export default function App() {
         </article>)}</div>
         <div className="results-foot">{showSaved?'Saved papers are retained for this browser tab session, including across new searches.':'Results are retrieved live from arXiv, Europe PMC and Crossref. Relevance scores are ranking signals, not calibrated probabilities.'}</div>
       </section>}
-      <section className="method-strip"><div><span className="method-no">01</span><div><strong>Search broadly</strong><p>Exact terminology and scientific phrasing.</p></div></div><div><span className="method-no">02</span><div><strong>Rank transparently</strong><p>Independent lists combined with reciprocal rank fusion.</p></div></div><div><span className="method-no">03</span><div><strong>Trace the evidence</strong><p>Abstract snippets and direct source links.</p></div></div></section>
+      <section className="method-strip"><div><span className="method-no">01</span><div><strong>Search broadly</strong><p>Exact terminology and scientific phrasing.</p></div></div><div><span className="method-no">02</span><div><strong>Rank transparently</strong><p>Independent lexical and semantic lists, fused, with every score shown.</p></div></div><div><span className="method-no">03</span><div><strong>Trace the evidence</strong><p>Abstract snippets and direct source links.</p></div></div></section>
     </main>
     <footer><span>NEURIR © 2026</span><span>BUILT FOR THE SCIENTIFIC RECORD</span><a href={`${API}/docs`} target="_blank" rel="noreferrer">API DOCUMENTATION ↗</a></footer>
   </div>;
