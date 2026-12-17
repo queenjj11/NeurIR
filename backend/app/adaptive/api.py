@@ -134,8 +134,10 @@ async def adaptive_search(
         provider_query = (provider_query + " " + " ".join(interp.authors)).strip()
     queries = [provider_query] + [t for t in interp.comparison_targets[:2] if len(t) >= 2]
     t_fetch = time.perf_counter()
-    batches = await asyncio.gather(*(sources.fetch_candidates(qq, source, 30 if i == 0 else 15)
-                                     for i, qq in enumerate(queries)))
+    fetches = [sources.fetch_candidates(qq, source, 30 if i == 0 else 15) for i, qq in enumerate(queries)]
+    if interp.identifiers:  # a DOI / PMID / arXiv ID: fetch that record directly as well
+        fetches.append(sources.fetch_by_identifiers(interp.identifiers))
+    batches = await asyncio.gather(*fetches)
     fetch_ms = round((time.perf_counter() - t_fetch) * 1000, 2)
     papers, failures = [], []
     for found, failed in batches:
@@ -147,6 +149,8 @@ async def adaptive_search(
     def work():
         with get_db() as conn:
             local = local_documents(conn, db_key=get_db_path()) if include_local else []
+            if source != "all":  # the source filter applies to stored papers too
+                local = [d for d in local if (d.payload or {}).get("source") == sources.SOURCE_LABELS[source]]
             documents, corpus_stats = merge_corpus([paper_to_document(p) for p in papers], local)
             if not documents:
                 return None, corpus_stats

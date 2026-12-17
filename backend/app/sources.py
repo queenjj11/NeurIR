@@ -27,7 +27,10 @@ def _year(value):
     except (TypeError, ValueError): return None
 
 async def search_arxiv(query: str, limit: int = 30) -> list[Paper]:
-    params = {"search_query": f"all:{query}", "start": 0, "max_results": min(limit, 50), "sortBy": "relevance"}
+    return await _arxiv_request({"search_query": f"all:{query}", "start": 0, "max_results": min(limit, 50), "sortBy": "relevance"})
+
+
+async def _arxiv_request(params: dict) -> list[Paper]:
     headers = {"User-Agent": "NeurIR/0.3 (research prototype)"}
     async with httpx.AsyncClient(timeout=18, headers=headers, follow_redirects=True) as client:
         r = await client.get(ARXIV_API, params=params)
@@ -134,37 +137,48 @@ async def search_crossref(query: str, limit: int = 30) -> list[Paper]:
     async with httpx.AsyncClient(timeout=18, headers=headers, follow_redirects=True) as client:
         response = await client.get(endpoint, params=params)
         response.raise_for_status()
-    items = response.json().get("message", {}).get("items", [])
-    papers = []
-    for item in items:
-        titles = item.get("title") or []
-        title = titles[0] if titles else "Untitled scholarly record"
-        abstract = re.sub(r"<[^>]+>", " ", item.get("abstract") or "")
-        abstract = re.sub(r"\s+", " ", abstract).strip()
-        date_parts = (item.get("published-online") or item.get("published-print") or {}).get("date-parts", [[]])[0]
-        year = date_parts[0] if date_parts else None
-        authors = []
-        for author in item.get("author", [])[:8]:
-            name = " ".join(x for x in [author.get("given"), author.get("family")] if x)
-            if name: authors.append(name)
-        doi = item.get("DOI")
-        url = f"https://doi.org/{doi}" if doi else "https://search.crossref.org/"
-        venue_list = item.get("container-title") or []
-        papers.append(Paper(
-            id=f"crossref:{doi or title[:60]}",
-            title=title,
-            abstract=abstract,
-            authors=authors,
-            year=year,
-            venue=venue_list[0] if venue_list else "Crossref metadata",
-            source="Crossref",
-            url=url,
-            doi=doi,
-            citation_count=item.get("is-referenced-by-count"),
-            evidence=abstract[:280],
-            author_details=crossref_author_details(item),
-        ))
-    return papers
+    return [_crossref_paper(item) for item in response.json().get("message", {}).get("items", [])]
+
+
+async def crossref_work(doi: str) -> list[Paper]:
+    """One Crossref record by DOI (/works/{doi}); an unknown DOI returns no paper rather than an error."""
+    headers = {"User-Agent": "NeurIR/0.3 (student research prototype)"}
+    async with httpx.AsyncClient(timeout=18, headers=headers, follow_redirects=True) as client:
+        response = await client.get(f"https://api.crossref.org/works/{doi}")
+        if response.status_code == 404:
+            return []
+        response.raise_for_status()
+    return [_crossref_paper(response.json().get("message", {}))]
+
+
+def _crossref_paper(item: dict) -> Paper:
+    titles = item.get("title") or []
+    title = titles[0] if titles else "Untitled scholarly record"
+    abstract = re.sub(r"<[^>]+>", " ", item.get("abstract") or "")
+    abstract = re.sub(r"\s+", " ", abstract).strip()
+    date_parts = (item.get("published-online") or item.get("published-print") or {}).get("date-parts", [[]])[0]
+    year = date_parts[0] if date_parts else None
+    authors = []
+    for author in item.get("author", [])[:8]:
+        name = " ".join(x for x in [author.get("given"), author.get("family")] if x)
+        if name: authors.append(name)
+    doi = item.get("DOI")
+    url = f"https://doi.org/{doi}" if doi else "https://search.crossref.org/"
+    venue_list = item.get("container-title") or []
+    return Paper(
+        id=f"crossref:{doi or title[:60]}",
+        title=title,
+        abstract=abstract,
+        authors=authors,
+        year=year,
+        venue=venue_list[0] if venue_list else "Crossref metadata",
+        source="Crossref",
+        url=url,
+        doi=doi,
+        citation_count=item.get("is-referenced-by-count"),
+        evidence=abstract[:280],
+        author_details=crossref_author_details(item),
+    )
 
 
 SOURCE_KEYS = {"arxiv": "search_arxiv", "europe-pmc": "search_europe_pmc", "crossref": "search_crossref"}
@@ -183,4 +197,26 @@ async def fetch_candidates(query: str, source: str, limit: int) -> tuple[list[Pa
             failures.append(f"{SOURCE_LABELS[name]}: {type(chunk).__name__}")
         else:
             papers.extend(chunk)
+    return papers, failures
+
+
+async def fetch_by_identifiers(identifiers: dict[str, str]) -> tuple[list[Paper], list[str]]:
+    """Fetch the records a query names by identifier, so a DOI, PMID or arXiv ID query finds its paper even when a
+    keyword search of the sources would not return it. Failures are reported like fetch_candidates'."""
+    import asyncio
+    calls = []
+    if identifiers.get("doi"):
+        calls += [("Europe PMC", search_europe_pmc(f'DOI:"{identifiers["doi"]}"', 5)), ("Crossref", crossref_work(identifiers["doi"]))]
+    if identifiers.get("pmid"):
+        calls.append(("Europe PMC", search_europe_pmc(f"EXT_ID:{identifiers['pmid']} AND SRC:MED", 5)))
+    if identifiers.get("arxiv"):
+        calls.append(("arXiv", _arxiv_request({"id_list": identifiers["arxiv"], "max_results": 5})))
+    results = await asyncio.gather(*(c for _, c in calls), return_exceptions=True)
+    papers: list[Paper] = []
+    failures: list[str] = []
+    for (label, _), r in zip(calls, results):
+        if isinstance(r, Exception):
+            failures.append(f"{label}: {type(r).__name__}")
+        else:
+            papers.extend(r)
     return papers, failures

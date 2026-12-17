@@ -125,3 +125,34 @@ def test_cross_encoder_loaded_only_when_requested(client, with_models, monkeypat
     assert r.status_code == 200 and calls == []  # no strategy reranks by default: the model is not loaded
     r = client.get("/api/adaptive/search", params={"q": "graph neural networks", "rerank": True})
     assert r.status_code == 200 and calls == [1]
+
+
+def test_identifier_query_fetches_the_record_directly(client, monkeypatch):
+    """A DOI query whose keyword search returns nothing still finds the paper through the direct identifier fetch."""
+    target = [p for p in fixture_papers() if p.doi == "10.1000/GNN.2022"]
+    seen = []
+
+    async def keyword(query, source, limit): return [], []
+
+    async def by_id(identifiers):
+        seen.append(identifiers)
+        return target, []
+    monkeypatch.setattr(sources, "fetch_candidates", keyword)
+    monkeypatch.setattr(sources, "fetch_by_identifiers", by_id)
+    r = client.get("/api/adaptive/search", params={"q": "doi:10.1000/gnn.2022"})
+    body = r.json()
+    assert r.status_code == 200 and seen == [{"doi": "10.1000/gnn.2022"}]
+    assert body["strategy"]["name"] == "identifier_lookup" and body["results"][0]["paper"]["doi"] == "10.1000/GNN.2022"
+    client.get("/api/adaptive/search", params={"q": "graph neural networks"})
+    assert len(seen) == 1  # a query without an identifier does not trigger the direct fetch
+
+
+def test_source_filter_applies_to_stored_papers(client, monkeypatch):
+    """With one source selected and that source down, stored papers from other sources are not shown."""
+    assert client.post("/api/graph/ingest/search", json={"query": "graph neural networks"}).status_code == 200
+
+    async def europe_pmc_down(query, source, limit): return [], ["Europe PMC: ReadTimeout"]
+    monkeypatch.setattr(sources, "fetch_candidates", europe_pmc_down)
+    body = client.get("/api/adaptive/search", params={"q": "graph neural networks", "source": "europe-pmc"}).json()
+    assert body["results"] and {r["paper"]["source"] for r in body["results"]} == {"Europe PMC"}
+    assert {r["paper"]["origin"] for r in body["results"]} == {"local_graph"}
