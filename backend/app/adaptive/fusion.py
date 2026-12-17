@@ -43,9 +43,9 @@ def minmax_combsum(rankings: dict[str, list[tuple[str, float]]], weights: dict[s
         fused(d) = Σ_lists w_l · (s_l(d) − min_l) / (max_l − min_l),   absent from a list → 0
 
     Phase 3.1 validation (SciFact train, NFCorpus dev; eval/results/phase3_1-validation.md)
-    found it better than RRF for the two-list sparse+dense case. It is used only where that was
-    validated (the ``hybrid`` mode with fusion="combsum_minmax"); adaptive keeps RRF, because
-    graph, identifier and title lists have scores whose ranges were not validated.
+    found it better than RRF for the two-list sparse+dense case. Phase 3.2 validated it inside
+    adaptive retrieval as well (eval/results/phase3_2-adaptive-validation.md and the routing suites),
+    where it is now the default; the fixed ``hybrid`` baseline keeps RRF unless asked.
     """
     items: dict[str, FusedItem] = {}
     for name, ranked in rankings.items():

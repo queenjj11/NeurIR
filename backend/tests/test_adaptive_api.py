@@ -53,7 +53,7 @@ def test_adaptive_search_without_models_falls_back_honestly(client):
     assert body["corpus"]["live"] == 4 and body["corpus"]["live_duplicates"] == 1
     top = body["results"][0]
     assert top["retrieval"]["dense"] is None and top["retrieval"]["rerank_score"] is None
-    assert top["retrieval"]["score_type"] == "rrf" and top["retrieval"]["explanation"]
+    assert top["retrieval"]["score_type"] == "combsum_minmax" and top["retrieval"]["explanation"]
     names = [s["name"] for s in body["stages"]]
     assert names[:3] == ["provider_fetch", "query_understanding", "expansion"]
 

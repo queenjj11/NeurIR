@@ -50,6 +50,16 @@ GRAPH_WEIGHT_TARGETED = 0.5
 GRAPH_WEIGHT_BACKGROUND = 0.0
 
 
+# Fusion for adaptive strategies. Phase 3.2 validation (eval/results/phase3_2-adaptive-validation.md):
+# adaptive with min-max CombSUM vs RRF, SciFact train +0.0219 nDCG@10 (p=0.001), NFCorpus dev +0.0005
+# (p=0.91). Strategies driven by a binary lookup list (identifier, exact title, author) keep RRF:
+# those lists score every hit 1.0, so min-max would discard their order (author: papers matching
+# more of the named authors, then newest first), and CombSUM was validated only for text lists.
+# Fixed baseline modes keep RRF so the controls are unchanged.
+ADAPTIVE_FUSION: Literal["rrf", "combsum_minmax"] = "combsum_minmax"
+LOOKUP_STRATEGIES = frozenset({"identifier_lookup", "known_item", "author"})
+
+
 def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False) -> Strategy:
     i = interp
 
@@ -64,6 +74,7 @@ def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False)
                 weights["graph"] = GRAPH_WEIGHT_BACKGROUND
         else:
             modes = []
+        kw.setdefault("fusion", "rrf" if name in LOOKUP_STRATEGIES else ADAPTIVE_FUSION)
         s = Strategy(name=name, rule=rule, description=description, weights=weights, graph_modes=modes, **kw)
         if i.temporal:
             s.year_from, s.year_to = i.temporal.year_from, i.temporal.year_to

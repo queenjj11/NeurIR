@@ -248,7 +248,9 @@ def test_graph_signals_promote_but_do_not_dominate(graph_engine, monkeypatch):
     assert default.strategy.graph_modes == [] and "graph" not in default.strategy.weights  # background lists off by default
     import app.adaptive.router as router
     monkeypatch.setattr(router, "GRAPH_WEIGHT_BACKGROUND", 0.25)  # the mechanism stays available and bounded
-    run = e.run("message passing on molecular graphs", mode="adaptive", graph=True, limit=5)
+    # The bound documented in router.py (a graph-only paper cannot outrank direct evidence) is an RRF
+    # property; background lists are off by default, so this exercises them under RRF explicitly.
+    run = e.run("message passing on molecular graphs", mode="adaptive", graph=True, limit=5, fusion="rrf")
     assert run.strategy.graph_modes == ["concept", "citation"]
     by = {r.doc_id: r for r in run.results}
     # p3 matches the text (sparse rank 2) and is cited by the top hit: graph evidence may break
@@ -317,3 +319,16 @@ def test_metrics_match_hand_computation():
         query_metrics(["a"], {"a": 0})
     assert randomization_test([0.5] * 30, [0.5] * 30) == 1.0
     assert randomization_test([1.0] * 30, [0.0] * 30) < 0.001
+
+
+def test_adaptive_fusion_default_by_strategy():
+    """CombSUM for text-driven strategies (validated in Phase 3.2); RRF where a binary lookup list carries the order."""
+    from app.adaptive.router import LOOKUP_STRATEGIES
+    docs = [Document(id=f"p{i}", title=f"paper {i} on graph learning", abstract="alpha beta") for i in range(6)]
+    e = RetrievalEngine(docs, encoder=HashingEncoder())
+    text = e.run("graph learning for molecules", mode="adaptive", limit=3)
+    assert text.strategy.name not in LOOKUP_STRATEGIES and text.strategy.fusion == "combsum_minmax"
+    assert all(r.score_type == "combsum_minmax" for r in text.results)
+    doi = e.run("10.1000/xyz.123", mode="adaptive", limit=3)
+    assert doi.strategy.name == "identifier_lookup" and doi.strategy.fusion == "rrf"
+    assert e.run("graph learning", mode="hybrid", limit=3).strategy.fusion == "rrf"  # baseline control unchanged
