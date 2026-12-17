@@ -44,7 +44,10 @@ class Strategy(BaseModel):
 # graph-only paper at graph rank 1 scores w/61 ≤ 0.0082 (w = 0.5), while a paper
 # ranked 10th by both sparse and dense scores 2/70 ≈ 0.0286.
 GRAPH_WEIGHT_TARGETED = 0.5
-GRAPH_WEIGHT_BACKGROUND = 0.25
+# Background concept/citation lists for open-ended strategies are off since Phase 3.1. Without a
+# cross-encoder reordering the head, they put a graph-boosted paper at rank 1 for 78% of SciFact-train
+# queries and cost 0.062 nDCG@10 (p=0.001); weight 0 matched no-graph (eval/results/phase3_1-kg-diagnosis.md).
+GRAPH_WEIGHT_BACKGROUND = 0.0
 
 
 def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False) -> Strategy:
@@ -56,7 +59,7 @@ def select_strategy(interp: QueryInterpretation, *, graph_enabled: bool = False)
         if graph_enabled:
             if modes:
                 weights["graph"] = GRAPH_WEIGHT_TARGETED
-            elif kw.get("expansion", True):  # background concept/citation proximity for open-ended strategies
+            elif kw.get("expansion", True) and GRAPH_WEIGHT_BACKGROUND > 0:  # background proximity (off by default)
                 modes = ["concept", "citation"]
                 weights["graph"] = GRAPH_WEIGHT_BACKGROUND
         else:

@@ -150,7 +150,7 @@ def test_strategy_details_are_transparent():
     s = select_strategy(interpret("papers citing BERT", reference_year=Y), graph_enabled=True)
     assert s.weights["graph"] == GRAPH_WEIGHT_TARGETED and s.graph_modes == ["citation", "concept"]
     s = select_strategy(interpret("microglial activation in neurodegeneration", reference_year=Y), graph_enabled=True)
-    assert s.weights["graph"] == GRAPH_WEIGHT_BACKGROUND
+    assert GRAPH_WEIGHT_BACKGROUND == 0.0 and "graph" not in s.weights and s.graph_modes == []  # off since Phase 3.1
     assert "graph" not in select_strategy(interpret("papers citing BERT", reference_year=Y)).weights
     s = select_strategy(interpret("recent CRISPR screens", reference_year=Y))
     assert (s.year_from, s.year_to) == (2024, 2026)

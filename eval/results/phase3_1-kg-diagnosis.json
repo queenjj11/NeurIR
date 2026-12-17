@@ -1,0 +1,67 @@
+{
+ "split": "scifact/train",
+ "queries": 809,
+ "seed": 42,
+ "variants": {
+  "adaptive (no graph)": {
+   "ndcg@10": 0.749,
+   "mrr@10": 0.7196,
+   "recall@10": 0.8587,
+   "delta_vs_no_graph": 0.0,
+   "p": 1.0,
+   "graph_executed": 0,
+   "graph_top1": 0,
+   "graph_expansion": 0
+  },
+  "adaptive + graph (as shipped)": {
+   "ndcg@10": 0.6875,
+   "mrr@10": 0.6367,
+   "recall@10": 0.8648,
+   "delta_vs_no_graph": -0.0616,
+   "p": 0.0005,
+   "graph_executed": 806,
+   "graph_top1": 627,
+   "graph_expansion": 192
+  },
+  "graph, background list weight 0": {
+   "ndcg@10": 0.7488,
+   "mrr@10": 0.7184,
+   "recall@10": 0.8618,
+   "delta_vs_no_graph": -0.0002,
+   "p": 0.8586,
+   "graph_executed": 806,
+   "graph_top1": 3,
+   "graph_expansion": 192
+  },
+  "graph lists off (graph expansion only)": {
+   "ndcg@10": 0.7489,
+   "mrr@10": 0.7184,
+   "recall@10": 0.8618,
+   "delta_vs_no_graph": -0.0001,
+   "p": 0.923,
+   "graph_executed": 806,
+   "graph_top1": 0,
+   "graph_expansion": 192
+  },
+  "graph lists on, graph-concept expansion off": {
+   "ndcg@10": 0.6857,
+   "mrr@10": 0.6345,
+   "recall@10": 0.8642,
+   "delta_vs_no_graph": -0.0634,
+   "p": 0.0005,
+   "graph_executed": 806,
+   "graph_top1": 625,
+   "graph_expansion": 0
+  },
+  "graph, background weight 0.1": {
+   "ndcg@10": 0.7234,
+   "mrr@10": 0.6842,
+   "recall@10": 0.8641,
+   "delta_vs_no_graph": -0.0257,
+   "p": 0.0005,
+   "graph_executed": 806,
+   "graph_top1": 550,
+   "graph_expansion": 192
+  }
+ }
+}

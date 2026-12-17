@@ -242,8 +242,12 @@ def graph_engine(tmp_path):
     conn.close()
 
 
-def test_graph_signals_promote_but_do_not_dominate(graph_engine):
+def test_graph_signals_promote_but_do_not_dominate(graph_engine, monkeypatch):
     e, _ = graph_engine
+    default = e.run("message passing on molecular graphs", mode="adaptive", graph=True, limit=5)
+    assert default.strategy.graph_modes == [] and "graph" not in default.strategy.weights  # background lists off by default
+    import app.adaptive.router as router
+    monkeypatch.setattr(router, "GRAPH_WEIGHT_BACKGROUND", 0.25)  # the mechanism stays available and bounded
     run = e.run("message passing on molecular graphs", mode="adaptive", graph=True, limit=5)
     assert run.strategy.graph_modes == ["concept", "citation"]
     by = {r.doc_id: r for r in run.results}
