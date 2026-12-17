@@ -31,9 +31,18 @@ from app.database.identity import normalize_arxiv_id, normalize_doi  # noqa: E40
 REFERENCE_YEAR = 2026  # fixed so recency windows are reproducible
 
 
-def load_cases():
+SUITES = {
+    # dev: used to develop the Phase 3.1 understanding fixes (in-sample).
+    "dev": ("cases_metadata.jsonl", "cases_hand.jsonl"),
+    # independent: built in Phase 3.2 after those fixes, from papers, authors and claims that no dev case uses,
+    # with new phrasings; never used to change the system.
+    "independent": ("independent_metadata.jsonl", "independent_hand.jsonl"),
+}
+
+
+def load_cases(suite: str = "dev"):
     cases = []
-    for name in ("cases_metadata.jsonl", "cases_hand.jsonl"):
+    for name in SUITES[suite]:
         cases += [json.loads(l) for l in (HERE / name).open(encoding="utf-8") if l.strip()]
     return cases
 
@@ -203,8 +212,9 @@ def retrieval_eval(cases, engine):
 def render(res) -> str:
     p = res["parse"]
     L = [f"# Routing suite ({res['label']})", "",
-         f"{res['cases']} cases: {res['metadata_cases']} generated from real SciFact + Semantic Scholar metadata "
-         f"(`cases_metadata.jsonl`) and {res['hand_cases']} hand-written (`cases_hand.jsonl`). These are routing and "
+         f"{res['cases']} cases: {res['metadata_cases']} generated from real benchmark metadata and queries "
+         f"(`{res.get('files', SUITES['dev'])[0]}`) and {res['hand_cases']} hand-written (`{res.get('files', SUITES['dev'])[1]}`); "
+         f"suite: **{res.get('suite', 'dev')}**. These are routing and "
          "known-item labels, not relevance judgments. Generated " + res["created"] + ".", "",
          f"**Intent accuracy** {p['overall']['intent_accuracy']:.3f} (n={p['overall']['intent_n']}) · "
          f"**Routing accuracy** {p['overall']['strategy_accuracy']:.3f} (n={p['overall']['strategy_n']}) · "
@@ -244,10 +254,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--parse-only", action="store_true")
     ap.add_argument("--label", default="current")
+    ap.add_argument("--suite", default="dev", choices=list(SUITES))
     args = ap.parse_args(argv)
-    cases = load_cases()
-    res = {"label": args.label, "created": dt.datetime.now().isoformat(timespec="seconds"), "cases": len(cases),
-           "metadata_cases": sum(1 for c in cases if c["provenance"] != "hand-written (expected labels set before running the system)"),
+    cases = load_cases(args.suite)
+    res = {"label": args.label, "suite": args.suite, "files": list(SUITES[args.suite]), "created": dt.datetime.now().isoformat(timespec="seconds"), "cases": len(cases),
+           "metadata_cases": sum(1 for c in cases if not c["provenance"].startswith("hand-written")),
            "hand_cases": sum(1 for c in cases if c["provenance"].startswith("hand-written")),
            "reference_year": REFERENCE_YEAR, "parse": parse_eval(cases)}
     if not args.parse_only:
