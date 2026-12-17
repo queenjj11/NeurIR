@@ -1,4 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import AdaptiveResults from './adaptive/AdaptiveResults';
+import { adaptiveSearch } from './adaptive/api';
+import type { AdaptiveResponse, ResultPaper, Retrieval } from './adaptive/types';
+import { apiErrorMessage } from './errors';
+
+// Loaded on first use so the graph library does not slow down the search page.
+const KnowledgeGraph = lazy(() => import('./graph/KnowledgeGraph'));
 
 type Paper = {id:string; title:string; abstract:string; authors:string[]; year:number|null; venue:string; source:'arXiv'|'Europe PMC'|'Crossref'; url:string; doi?:string|null; citation_count?:number|null; score:number; lexical_score:number|null; dense_score:number|null; cross_encoder_score?:number|null; rrf_score:number|null; score_components?:any; rank_details?:any; evidence:string};
 type Response = {query:string; total:number; papers:Paper[]; elapsed_ms:number; mode:string; note?:string|null; diagnostics?:any};
@@ -13,29 +20,39 @@ export default function App() {
   const [data,setData] = useState<Response|null>(null);
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState('');
+  const [errorTitle,setErrorTitle] = useState('Search interrupted');
   const [metrics,setMetrics] = useState<any>(null);
-  const [tab,setTab] = useState<'search'|'similar'|'lab'|'efficiency'|'system'>('search');
+  const [tab,setTab] = useState<'search'|'similar'|'lab'|'graph'|'efficiency'|'system'>('search');
   const [labData,setLabData] = useState<any>(null);
   const [labLoading,setLabLoading] = useState(false);
   const [paperText,setPaperText] = useState('');
   const [savedPapers,setSavedPapers] = useState<Paper[]>(()=>{try{return JSON.parse(sessionStorage.getItem('neurir-saved-papers')||'[]') as Paper[]}catch{return [];}});
   const [showSaved,setShowSaved] = useState(false);
+  const [retrievalMode,setRetrievalMode] = useState<'adaptive'|'classic'>('adaptive');
+  const [rerank,setRerank] = useState(false);
+  const [adaptiveData,setAdaptiveData] = useState<AdaptiveResponse|null>(null);
 
   useEffect(()=>{fetch(`${API}/api/metrics`).then(r=>r.json()).then(setMetrics).catch(()=>{});},[]);
   useEffect(()=>{try{sessionStorage.setItem('neurir-saved-papers',JSON.stringify(savedPapers));}catch{}},[savedPapers]);
   async function runSearch(q=query) {
     if(q.trim().length<2){setError('Enter at least two characters to search.');return;}
-    setLoading(true); setError(''); setData(null);
+    setLoading(true); setError(''); setErrorTitle('Search interrupted'); setData(null); setAdaptiveData(null);
     const params = new URLSearchParams({q:q.trim(),source,limit:'24'});
     if(yearFrom) params.set('year_from',yearFrom);
     if(yearTo) params.set('year_to',yearTo);
     try {
+      if(retrievalMode==='adaptive'){
+        if(rerank) params.set('rerank','true');
+        setAdaptiveData(await adaptiveSearch(API, params));
+        fetch(`${API}/api/metrics`).then(x=>x.json()).then(setMetrics).catch(()=>{});
+        return;
+      }
       const r=await fetch(`${API}/api/search?${params}`);
       const body=await r.json();
-      if(!r.ok) throw new Error(body.detail || 'Search could not be completed.');
+      if(!r.ok){ if(r.status===404) setErrorTitle('No results'); throw new Error(body.detail || 'Search could not be completed.'); }
       setData(body);
       fetch(`${API}/api/metrics`).then(x=>x.json()).then(setMetrics).catch(()=>{});
-    } catch(e:any){setError(e.message || 'Unable to reach NeurIR API. Is the backend running?');}
+    } catch(e:unknown){if((e as {status?:number})?.status===404)setErrorTitle('No results');setError(apiErrorMessage(e, API, 'Unable to reach NeurIR API. Is the backend running?'));}
     finally{setLoading(false);}
   }
   async function runSimilar(){
@@ -45,7 +62,7 @@ export default function App() {
       const r=await fetch(`${API}/api/similar`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:paperText,limit:20})});
       const body=await r.json(); if(!r.ok)throw new Error(body.detail||'Similarity search failed.');
       setData(body);
-    }catch(e:any){setError(e.message||'Unable to reach the API.');}finally{setLoading(false);}
+    }catch(e:unknown){setError(apiErrorMessage(e, API, 'Unable to reach the API.'));}finally{setLoading(false);}
   }
   async function runLab(q=query) {
     if(q.trim().length<2){setError('Enter a research question of at least two characters for the ranking lab.');return;}
@@ -53,14 +70,20 @@ export default function App() {
     const params=new URLSearchParams({q:q.trim(),source,limit:'24'});
     if(yearFrom)params.set('year_from',yearFrom);if(yearTo)params.set('year_to',yearTo);
     try{const r=await fetch(`${API}/api/lab?${params}`);const body=await r.json();if(!r.ok)throw new Error(body.detail||'Ranking lab failed.');setLabData(body);}
-    catch(e:any){setError(e.message||'Unable to run the ranking lab.');}finally{setLabLoading(false);}
+    catch(e:unknown){setError(apiErrorMessage(e, API, 'Unable to run the ranking lab.'));}finally{setLabLoading(false);}
+  }
+  function toggleAdaptiveSave(p:ResultPaper, r:Retrieval){
+    toggleSave({id:p.id,title:p.title,abstract:p.abstract,authors:p.authors,year:p.year,venue:p.venue,
+      source:p.source as Paper['source'],url:p.url ?? (p.doi?`https://doi.org/${p.doi}`:''),doi:p.doi,
+      score:r.score,lexical_score:r.sparse?.score ?? null,dense_score:r.dense?.score ?? null,
+      cross_encoder_score:r.rerank_score,rrf_score:r.rrf_score,evidence:p.evidence});
   }
   function toggleSave(paper:Paper){setSavedPapers(prev=>prev.some(p=>p.id===paper.id)?prev.filter(p=>p.id!==paper.id):[paper,...prev]);}
   const papers = showSaved ? savedPapers : data?.papers || [];
 
   return <div className="app-shell">
     <header className="topbar">
-      <a className="brand" href="#" onClick={()=>{setData(null);setTab('search');setShowSaved(false)}}><span className="brand-mark">N.</span><span>NeurIR</span></a>
+      <a className="brand" href="#" onClick={()=>{setData(null);setAdaptiveData(null);setTab('search');setShowSaved(false)}}><span className="brand-mark">N.</span><span>NeurIR</span></a>
       <div className="topbar-right"><span className="status-dot"></span><span>PUBLIC LITERATURE INDEX</span><button className="saved-link" onClick={()=>{setShowSaved(v=>!v);setTab('search')}}>Saved papers <b>{savedPapers.length.toString().padStart(2,'0')}</b></button></div>
     </header>
     <main>
@@ -72,6 +95,7 @@ export default function App() {
           <button className={tab==='search'?'active':''} onClick={()=>{setTab('search');setShowSaved(false)}}>Literature search</button>
           <button className={tab==='similar'?'active':''} onClick={()=>setTab('similar')}>Find similar papers</button>
           <button className={tab==='lab'?'active':''} onClick={()=>{setTab('lab');setShowSaved(false)}}>Neural ranking lab</button>
+          <button className={tab==='graph'?'active':''} onClick={()=>{setTab('graph');setShowSaved(false)}}>Knowledge graph</button>
           <button className={tab==='efficiency'?'active':''} onClick={()=>setTab('efficiency')}>Efficiency report</button>
           <button className={tab==='system'?'active':''} onClick={()=>setTab('system')}>System & evaluation</button>
         </div>
@@ -85,20 +109,24 @@ export default function App() {
             <label>Source <select value={source} onChange={e=>setSource(e.target.value)}><option value="all">All sources</option><option value="arxiv">arXiv</option><option value="europe-pmc">Europe PMC / PubMed</option><option value="crossref">Crossref</option></select></label>
             <label>Year from <input type="number" min="1900" max="2100" placeholder="Any" value={yearFrom} onChange={e=>setYearFrom(e.target.value)}/></label>
             <label>Year to <input type="number" min="1900" max="2100" placeholder="Any" value={yearTo} onChange={e=>setYearTo(e.target.value)}/></label>
-            <span className="filter-note">Lexical retrieval · RRF fusion</span>
+            <label className="mode-toggle">Retrieval <select aria-label="Retrieval mode" value={retrievalMode} onChange={e=>setRetrievalMode(e.target.value as 'adaptive'|'classic')}><option value="adaptive">Adaptive (query-aware)</option><option value="classic">Classic hybrid</option></select></label>
+            {retrievalMode==='adaptive' && <label className="mode-toggle" title="Reorders the top 50 with a cross-encoder (NEURIR_ADAPTIVE_CROSS_ENCODER_MODEL). Adds seconds per query; reported as unavailable if the model is not installed."><input type="checkbox" checked={rerank} onChange={e=>setRerank(e.target.checked)}/> Rerank top results (slower)</label>}
+            <span className="filter-note">{retrievalMode==='adaptive'?'Understanding · BM25F + bi-encoder · CombSUM or RRF fusion · identifier, title and author lookups':'Lexical retrieval · RRF fusion'}</span>
           </div>
         </form>
-        {!data && !loading && <div className="example-row"><span>TRY A SEARCH</span>{examples.map(x=><button key={x} onClick={()=>{setQuery(x);runSearch(x)}}>{x}</button>)}</div>}
+        {!data && !adaptiveData && !loading && <div className="example-row"><span>TRY A SEARCH</span>{examples.map(x=><button key={x} onClick={()=>{setQuery(x);runSearch(x)}}>{x}</button>)}</div>}
       </section>}
 
       {tab==='similar' && <section className="search-panel similar-panel"><label className="search-label" htmlFor="papertext">PASTE A PAPER TITLE OR ABSTRACT</label><textarea id="papertext" value={paperText} onChange={e=>setPaperText(e.target.value)} placeholder="Paste a paper title, abstract, or a short description of the research you want to explore..." /><div className="panel-bottom"><span>NeurIR extracts a compact research query and searches three public scholarly sources.</span><button className="search-button" onClick={runSimilar} disabled={loading}>{loading?'Finding papers':'Find similar papers'} <span>↗</span></button></div></section>}
 
       {tab==='lab' && <RankingLab query={query} setQuery={setQuery} source={source} setSource={setSource} yearFrom={yearFrom} setYearFrom={setYearFrom} yearTo={yearTo} setYearTo={setYearTo} runLab={runLab} loading={labLoading} data={labData} />}
+      {tab==='graph' && <Suspense fallback={<div className="loading-line"><span></span>Loading the graph explorer…</div>}><KnowledgeGraph /></Suspense>}
       {tab==='system' && <SystemPanel />}
       {tab==='efficiency' && <section className="metrics-panel"><div><span className="metric-label">RECORDED REQUESTS</span><strong>{metrics?.requests_recorded ?? '—'}</strong><p>Since API process start</p></div><div><span className="metric-label">P95 LATENCY</span><strong>{metrics?`${metrics.latency_ms.p95} ms`:'—'}</strong><p>Observed request wall time</p></div><div><span className="metric-label">ESTIMATED ENERGY</span><strong>{metrics?`${metrics.estimated_wh_total} Wh`:'—'}</strong><p>Configured CPU power model</p></div><div><span className="metric-label">ESTIMATED CARBON</span><strong>{metrics?`${metrics.estimated_gco2_total} g`:'—'}</strong><p>Regional factor assumption</p></div><p className="metric-disclaimer">These are engineering estimates based on a constant CPU-watt assumption, not hardware-metered measurements. Use RAPL or CodeCarbon and a documented protocol before publishing sustainability claims.</p><button className="outline-button" onClick={()=>fetch(`${API}/api/metrics`).then(r=>r.json()).then(setMetrics)}>Refresh report</button></section>}
 
-      {error && <div className="error-banner" role="alert"><strong>Search interrupted</strong><span>{error}</span></div>}
-      {loading && <div className="loading-line"><span></span>Contacting public literature sources and ranking results…</div>}
+      {error && <div className="error-banner" role="alert"><strong>{errorTitle}</strong><span>{error}</span></div>}
+      {loading && <div className="loading-line"><span></span>{retrievalMode==='adaptive'&&tab==='search'?'Interpreting the query, searching live sources and the knowledge graph, ranking with neural models…':'Contacting public literature sources and ranking results…'}</div>}
+      {!showSaved && tab==='search' && adaptiveData && <AdaptiveResults data={adaptiveData} isSaved={id=>savedPapers.some(p=>p.id===id)} onToggleSave={toggleAdaptiveSave} />}
       {(showSaved || (data && (tab==='search'||tab==='similar'))) && <section className="results-section">
         <div className="results-heading"><div><div className="eyebrow compact"><span>RESULTS</span><span className="eyebrow-line"></span><span>{showSaved?'SESSION COLLECTION':`${data?.elapsed_ms ?? '—'} MS`}</span></div><h2>{showSaved?'Saved papers':`Research on “${data?.query ?? ''}”`}</h2><p>{showSaved?`${papers.length} papers saved in this browser session`:`${papers.length} papers shown · ${data?.total ?? 0} candidates retrieved · ${data?.mode ?? ''}`}</p></div><button className="outline-button" onClick={()=>{setShowSaved(v=>!v)}}>{showSaved?'All results':'Show saved'}</button></div>
         {!showSaved && data?.note && <p className="source-note">{data.note}</p>}
@@ -117,7 +145,7 @@ export default function App() {
         </article>)}</div>
         <div className="results-foot">{showSaved?'Saved papers are retained for this browser tab session, including across new searches.':'Results are retrieved live from arXiv, Europe PMC and Crossref. Relevance scores are ranking signals, not calibrated probabilities.'}</div>
       </section>}
-      <section className="method-strip"><div><span className="method-no">01</span><div><strong>Search broadly</strong><p>Exact terminology and scientific phrasing.</p></div></div><div><span className="method-no">02</span><div><strong>Rank transparently</strong><p>Independent lists combined with reciprocal rank fusion.</p></div></div><div><span className="method-no">03</span><div><strong>Trace the evidence</strong><p>Abstract snippets and direct source links.</p></div></div></section>
+      <section className="method-strip"><div><span className="method-no">01</span><div><strong>Search broadly</strong><p>Exact terminology and scientific phrasing.</p></div></div><div><span className="method-no">02</span><div><strong>Rank transparently</strong><p>Independent lexical and semantic lists, fused, with every score shown.</p></div></div><div><span className="method-no">03</span><div><strong>Trace the evidence</strong><p>Abstract snippets and direct source links.</p></div></div></section>
     </main>
     <footer><span>NEURIR © 2026</span><span>BUILT FOR THE SCIENTIFIC RECORD</span><a href={`${API}/docs`} target="_blank" rel="noreferrer">API DOCUMENTATION ↗</a></footer>
   </div>;

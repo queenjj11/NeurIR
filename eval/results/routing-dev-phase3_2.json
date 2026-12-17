@@ -1,0 +1,820 @@
+{
+ "label": "dev-phase3_2",
+ "suite": "dev",
+ "files": [
+  "cases_metadata.jsonl",
+  "cases_hand.jsonl"
+ ],
+ "created": "2026-12-17T14:35:21",
+ "cases": 385,
+ "metadata_cases": 334,
+ "hand_cases": 51,
+ "reference_year": 2026,
+ "parse": {
+  "overall": {
+   "intent_accuracy": 0.8205,
+   "intent_n": 195,
+   "strategy_accuracy": 0.8087,
+   "strategy_n": 183
+  },
+  "by_category": {
+   "ambiguous": {
+    "n": 6,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "arxiv": {
+    "n": 9,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "arxiv_parse": {
+    "n": 3,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "author": {
+    "n": 30,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "author_topic": {
+    "n": 15,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "citation": {
+    "n": 3,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "claim_negative": {
+    "n": 150,
+    "intent_accuracy": null,
+    "strategy_accuracy": null
+   },
+   "comparative": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "concept": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "dataset": {
+    "n": 4,
+    "intent_accuracy": null,
+    "strategy_accuracy": 1.0
+   },
+   "definition": {
+    "n": 5,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "doi": {
+    "n": 30,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "exact_title": {
+    "n": 40,
+    "intent_accuracy": 0.15,
+    "strategy_accuracy": 0.15
+   },
+   "institution": {
+    "n": 4,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "methodology": {
+    "n": 6,
+    "intent_accuracy": null,
+    "strategy_accuracy": 0.8333
+   },
+   "natural_language": {
+    "n": 8,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": null
+   },
+   "pmid": {
+    "n": 15,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "quoted_title": {
+    "n": 15,
+    "intent_accuracy": 1.0,
+    "strategy_accuracy": 1.0
+   },
+   "recent": {
+    "n": 4,
+    "intent_accuracy": 0.75,
+    "strategy_accuracy": null
+   },
+   "year": {
+    "n": 30,
+    "intent_accuracy": null,
+    "strategy_accuracy": null
+   }
+  },
+  "entities": {
+   "identifiers": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 57,
+    "fp": 0,
+    "fn": 0
+   },
+   "authors": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 45,
+    "fp": 0,
+    "fn": 0
+   },
+   "institutions": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 4,
+    "fp": 0,
+    "fn": 0
+   },
+   "years": {
+    "precision": 0.9615,
+    "recall": 1.0,
+    "f1": 0.9804,
+    "tp": 50,
+    "fp": 2,
+    "fn": 0
+   },
+   "methodologies": {
+    "precision": 1.0,
+    "recall": 0.8333,
+    "f1": 0.9091,
+    "tp": 5,
+    "fp": 0,
+    "fn": 1
+   },
+   "datasets": {
+    "precision": 0.6667,
+    "recall": 0.5,
+    "f1": 0.5714,
+    "tp": 2,
+    "fp": 1,
+    "fn": 2
+   },
+   "recency": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 4,
+    "fp": 0,
+    "fn": 0
+   }
+  },
+  "claims_with_spurious_structure": "2/150",
+  "errors": [
+   {
+    "id": "exact_title-001",
+    "query": "Birth weight and mammographic density among postmenopausal women in Sweden.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-002",
+    "query": "Dynamic capsule restructuring by the main pneumococcal autolysin LytA in response to the epithelium",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-003",
+    "query": "The inflammasome component NLRP3 impairs antitumor vaccine by enhancing the accumulation of tumor-associated myeloid-der",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-005",
+    "query": "Apolipoprotein E genotype and concussion in college athletes.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-007",
+    "query": "Young adolescents' nutrition assessment on computer (YANA-C)",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-008",
+    "query": "The effects of genetic and pharmacological blockade of the CB1 cannabinoid receptor on anxiety.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-009",
+    "query": "Defective tryptophan catabolism underlies inflammation in mouse chronic granulomatous disease",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-010",
+    "query": "Aire deficiency promotes TRP-1-specific immune rejection of melanoma.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-011",
+    "query": "Selective elimination of high constitutive activity or chemokine binding in the human herpesvirus 8 encoded seven transm",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-012",
+    "query": "Aptamer-functionalized lipid nanoparticles targeting osteoblasts as a novel RNA interference\u2013based bone anabolic strateg",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": [
+     "entity:acronym"
+    ]
+   },
+   {
+    "id": "exact_title-013",
+    "query": "Modulation of the proteoglycan receptor PTP\u03c3 promotes recovery after spinal cord injury",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-014",
+    "query": "The relation between dietary flavonol intake and coronary heart disease mortality: a meta-analysis of prospective cohort",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "dataset_discovery",
+     "structured"
+    ],
+    "rules": [
+     "entity:methodology",
+     "intent:dataset_discovery"
+    ]
+   },
+   {
+    "id": "exact_title-015",
+    "query": "Identification of bone and liver metastases from breast cancer by measurement of plasma alkaline phosphatase isoenzyme a",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-016",
+    "query": "Altered microRNA expression in bovine skeletal muscle with age.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-018",
+    "query": "Prevalence of late-life depression and gap in mental health service use across European regions.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-020",
+    "query": "Nicotinic receptor-mediated neuroprotection in neurodegenerative disease models.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-021",
+    "query": "Patent ductus arteriosus: are current neonatal treatment options better or worse than no treatment at all?",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "semantic"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-022",
+    "query": "Multiple-dose activated charcoal in acute self-poisoning: a randomised controlled trial",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "structured"
+    ],
+    "rules": [
+     "entity:methodology"
+    ]
+   },
+   {
+    "id": "exact_title-023",
+    "query": "Drug induced refractory headache--clinical features and management.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-024",
+    "query": "NCBI GEO: archive for functional genomics data sets\u2014update",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "dataset_discovery",
+     "structured"
+    ],
+    "rules": [
+     "intent:dataset_discovery"
+    ]
+   },
+   {
+    "id": "exact_title-025",
+    "query": "Long-term outcome of patients with asystole induced by head-up tilt test.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-026",
+    "query": "the Development of Autoimmune Myocarditis in Mice by an",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-027",
+    "query": "Effect of sample quality on the sensitivity of endoscopic biopsy for detecting gastric and duodenal lesions in dogs and ",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-030",
+    "query": "STING and the innate immune response to nucleic acids in the cytosol",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-031",
+    "query": "Direct sensing of systemic and nutritional signals by hematopoietic progenitors in Drosophila",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-032",
+    "query": "\u03b1-Catenin as a tension transducer that induces adherens junction development",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-033",
+    "query": "Clonal competition in BcrAbl-driven leukemia: how transplantations can accelerate clonal conversion",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-034",
+    "query": "Pif1 family helicases suppress genome instability at G-quadruplex motifs",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-035",
+    "query": "The physiological regulation of toll-like receptor expression and function in humans.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-036",
+    "query": "Intratumor heterogeneity and branched evolution revealed by multiregion sequencing.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-037",
+    "query": "Key interactions by conserved polar amino acids located at the transmembrane helical boundaries in Class B GPCRs modulat",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-038",
+    "query": "The effectiveness of right heart catheterization in the initial care of critically ill patients. SUPPORT Investigators.",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-039",
+    "query": "Histone levels are regulated by phosphorylation and ubiquitylation dependent proteolysis",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "exact_title-040",
+    "query": "Oct4 links multiple epigenetic pathways to the pluripotency network",
+    "expected": [
+     "known_item",
+     "known_item"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_default"
+    ],
+    "rules": []
+   },
+   {
+    "id": "methodology-h03",
+    "query": "genome-wide association study of type 2 diabetes",
+    "expected": [
+     null,
+     "structured"
+    ],
+    "got": [
+     "exploratory",
+     "hybrid_technical"
+    ],
+    "rules": []
+   },
+   {
+    "id": "recent-h04",
+    "query": "newest methods for protein structure prediction",
+    "expected": [
+     "recent",
+     null
+    ],
+    "got": [
+     "methodology",
+     "structured"
+    ],
+    "rules": [
+     "temporal:recent_word",
+     "intent:methodology",
+     "intent:recent"
+    ]
+   }
+  ]
+ },
+ "retrieval": {
+  "hybrid": {
+   "arxiv": {
+    "n": 9,
+    "success": 0.0
+   },
+   "author": {
+    "n": 30,
+    "success": 0.0
+   },
+   "author_topic": {
+    "n": 15,
+    "success": 1.0
+   },
+   "doi": {
+    "n": 30,
+    "success": 0.0
+   },
+   "exact_title": {
+    "n": 40,
+    "success": 1.0
+   },
+   "pmid": {
+    "n": 15,
+    "success": 0.0
+   },
+   "quoted_title": {
+    "n": 15,
+    "success": 1.0
+   },
+   "year": {
+    "n": 30,
+    "success": 1.0,
+    "top10_in_year_range": 0.3667
+   }
+  },
+  "adaptive": {
+   "arxiv": {
+    "n": 9,
+    "success": 1.0
+   },
+   "author": {
+    "n": 30,
+    "success": 1.0
+   },
+   "author_topic": {
+    "n": 15,
+    "success": 1.0
+   },
+   "doi": {
+    "n": 30,
+    "success": 1.0
+   },
+   "exact_title": {
+    "n": 40,
+    "success": 1.0
+   },
+   "pmid": {
+    "n": 15,
+    "success": 1.0
+   },
+   "quoted_title": {
+    "n": 15,
+    "success": 1.0
+   },
+   "year": {
+    "n": 30,
+    "success": 1.0,
+    "top10_in_year_range": 1.0
+   }
+  },
+  "pipeline_strategy_accuracy": {
+   "arxiv": {
+    "n": 9,
+    "accuracy": 1.0
+   },
+   "author": {
+    "n": 30,
+    "accuracy": 1.0
+   },
+   "author_topic": {
+    "n": 15,
+    "accuracy": 1.0
+   },
+   "doi": {
+    "n": 30,
+    "accuracy": 1.0
+   },
+   "exact_title": {
+    "n": 40,
+    "accuracy": 1.0
+   },
+   "pmid": {
+    "n": 15,
+    "accuracy": 1.0
+   },
+   "quoted_title": {
+    "n": 15,
+    "accuracy": 1.0
+   }
+  },
+  "adaptive_latency_ms_by_strategy": {
+   "author": {
+    "n": 45,
+    "p50": 221.5,
+    "p95": 371.9
+   },
+   "hybrid_default": {
+    "n": 13,
+    "p50": 220.1,
+    "p95": 294.4
+   },
+   "hybrid_technical": {
+    "n": 16,
+    "p50": 131.1,
+    "p95": 260.7
+   },
+   "identifier_lookup": {
+    "n": 54,
+    "p50": 238.1,
+    "p95": 397.9
+   },
+   "known_item": {
+    "n": 55,
+    "p50": 249.2,
+    "p95": 385.9
+   },
+   "structured": {
+    "n": 1,
+    "p50": 81.2,
+    "p95": 81.2
+   }
+  }
+ },
+ "models": {
+  "dense": {
+   "available": true,
+   "status": "active",
+   "provider": "sentence-transformers",
+   "model": "BAAI/bge-small-en-v1.5",
+   "model_id": "st:BAAI/bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "dimension": 384,
+   "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+   "device": "cpu",
+   "load_ms": 13715.3
+  },
+  "cross_encoder": {
+   "available": true,
+   "status": "active",
+   "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+   "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+   "device": "cpu",
+   "load_ms": 108.5
+  }
+ }
+}

@@ -1,6 +1,21 @@
 from pydantic import BaseModel, Field
 from typing import Literal
 
+class AuthorDetail(BaseModel):
+    """Author metadata exactly as the provider reported it."""
+    name: str
+    orcid: str | None = None
+    identifiers: dict[str, str] = Field(default_factory=dict)
+    affiliations: list[str] = Field(default_factory=list)
+
+
+class Subject(BaseModel):
+    """A subject term from provider metadata (arXiv category, MeSH heading, author keyword)."""
+    label: str
+    vocabulary: str
+    code: str | None = None
+
+
 class Paper(BaseModel):
     id: str
     title: str
@@ -20,6 +35,9 @@ class Paper(BaseModel):
     score_components: dict = Field(default_factory=dict)
     rank_details: dict = Field(default_factory=dict)
     evidence: str = ""
+    external_ids: dict[str, str] = Field(default_factory=dict)
+    author_details: list[AuthorDetail] = Field(default_factory=list)
+    subjects: list[Subject] = Field(default_factory=list)
 
 class SearchResponse(BaseModel):
     query: str

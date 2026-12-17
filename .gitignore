@@ -8,6 +8,7 @@ venv/
 # Frontend
 node_modules/
 dist/
+*.tsbuildinfo
 
 # Secrets and local configuration
 .env
@@ -18,3 +19,16 @@ dist/
 .vscode/
 .DS_Store
 Thumbs.db
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backend/data/
+
+# Benchmark downloads, metadata caches and embedding caches (regenerate with eval/benchmark/*.py)
+eval/data/
+# Local model weights and training outputs
+models/
+.venv-*/

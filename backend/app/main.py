@@ -3,18 +3,29 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from .schemas import SearchResponse, SimilarRequest
-from .sources import search_arxiv, search_europe_pmc, search_crossref
+from . import sources
 from .retrieval import rerank, compare_rankers
 from .metrics import record, snapshot
+from .database import init_db, get_db_path
+from .graph.api import router as graph_router
+from .adaptive.api import router as adaptive_router
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("neurir")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Startup
+    log.info(f"Initializing NeurIR 2.0 database at {get_db_path()}")
+    init_db()
+    log.info("Database initialization complete")
     yield
+    # Shutdown
+    log.info("Shutting down NeurIR API")
 
-app = FastAPI(title="NeurIR API", version="0.4.0", description="Hybrid scientific literature retrieval API.", lifespan=lifespan)
+app = FastAPI(title="NeurIR API", version="2.0.0", description="Hybrid scientific literature retrieval API with knowledge graph, research intelligence and self-evaluation.", lifespan=lifespan)
+app.include_router(graph_router)
+app.include_router(adaptive_router)
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"], allow_credentials=False, allow_methods=["GET","POST"], allow_headers=["*"])
 
 @app.get("/health")
@@ -28,19 +39,10 @@ async def search(q: str = Query(min_length=2, max_length=400), source: str = "al
     query = q.strip()
     if source not in {"all", "arxiv", "europe-pmc", "crossref"}:
         raise HTTPException(400, "source must be all, arxiv, europe-pmc, or crossref")
-    tasks = []
-    if source in {"all", "arxiv"}: tasks.append(search_arxiv(query, limit))
-    if source in {"all", "europe-pmc"}: tasks.append(search_europe_pmc(query, limit))
-    if source in {"all", "crossref"}: tasks.append(search_crossref(query, limit))
     try:
-        chunks = await asyncio.gather(*tasks, return_exceptions=True)
-        papers = []
-        failures = []
-        for chunk in chunks:
-            if isinstance(chunk, Exception):
-                failures.append(type(chunk).__name__)
-                log.warning("Source failed: %s", type(chunk).__name__)
-            else: papers.extend(chunk)
+        papers, failures = await sources.fetch_candidates(query, source, limit)
+        for failure in failures:
+            log.warning("Source failed: %s", failure)
         if not papers:
             raise HTTPException(502, "No source returned results. Please retry shortly.")
         if year_from: papers = [p for p in papers if p.year is None or p.year >= year_from]
@@ -63,10 +65,7 @@ async def similar(body: SimilarRequest):
     words = [w for w in body.text.split() if len(w) > 3]
     query = " ".join(words[:18])
     try:
-        a, b, c = await asyncio.gather(search_arxiv(query, body.limit), search_europe_pmc(query, body.limit), search_crossref(query, body.limit), return_exceptions=True)
-        papers = []
-        for result in (a,b,c):
-            if not isinstance(result, Exception): papers.extend(result)
+        papers, _ = await sources.fetch_candidates(query, "all", body.limit)
         if not papers: raise HTTPException(502, "Could not retrieve similar papers from public sources.")
         ranked, mode, diagnostics = rerank(query, papers)
         elapsed = (time.perf_counter()-started)*1000
@@ -85,15 +84,7 @@ async def ranking_lab(q: str = Query(min_length=2, max_length=400), source: str 
     if source not in {"all", "arxiv", "europe-pmc", "crossref"}:
         raise HTTPException(400, "source must be all, arxiv, europe-pmc, or crossref")
     query = q.strip()
-    tasks = []
-    if source in {"all", "arxiv"}: tasks.append(search_arxiv(query, limit))
-    if source in {"all", "europe-pmc"}: tasks.append(search_europe_pmc(query, limit))
-    if source in {"all", "crossref"}: tasks.append(search_crossref(query, limit))
-    chunks = await asyncio.gather(*tasks, return_exceptions=True)
-    papers, failures = [], []
-    for chunk in chunks:
-        if isinstance(chunk, Exception): failures.append(type(chunk).__name__)
-        else: papers.extend(chunk)
+    papers, failures = await sources.fetch_candidates(query, source, limit)
     if not papers:
         raise HTTPException(502, "No source returned candidates for the ranking lab.")
     if year_from is not None: papers = [p for p in papers if p.year is None or p.year >= year_from]
@@ -118,9 +109,14 @@ async def benchmark_sample():
 
 @app.get("/api/diagnostics")
 async def diagnostics():
+    from .database import get_schema_version
     return {
         "system": "NeurIR",
-        "release": "0.4.0",
+        "release": "2.0.0",
+        "database": {
+            "path": get_db_path(),
+            "schema_version": get_schema_version(),
+        },
         "embedding_configuration": {
             "provider": os.getenv("NEURIR_EMBEDDING_PROVIDER", "ollama"),
             "model": os.getenv("NEURIR_EMBEDDING_MODEL", "nomic-embed-text" if os.getenv("NEURIR_EMBEDDING_PROVIDER", "ollama").lower() == "ollama" else "sentence-transformers/all-MiniLM-L6-v2"),
@@ -145,7 +141,7 @@ async def diagnostics():
         ],
         "limitations": [
             "Live provider retrieval is not a locally indexed million-paper corpus.",
-            "Dense bi-encoder requires the Ollama app and configured embedding model, or an alternate SentenceTransformers setup; cross-encoder still requires compatible neural dependencies. Check each query’s model status.",
+            "Dense bi-encoder requires the Ollama app and configured embedding model, or an alternate SentenceTransformers setup; cross-encoder still requires compatible neural dependencies. Check each query's model status.",
             "The ranking lab compares model ablations on the same live candidates; it does not substitute for a labelled benchmark.",
             "No nDCG, Recall, MRR or accuracy score is reported until relevance judgments are supplied and an evaluation run is completed.",
             "Energy/carbon numbers are constant-power estimates, not hardware-metered measurements."
