@@ -46,11 +46,14 @@ from app.adaptive.vocabulary import VOCABULARY_VERSION  # noqa: E402
 DATA = ROOT / "eval" / "data"
 RESULTS = ROOT / "eval" / "results"
 ALL_SYSTEMS = ["original_lexical", "bm25f", "dense", "hybrid", "hybrid_combsum", "hybrid_rerank", "hybrid_rerank_best",
-               "adaptive", "adaptive_kg"]
+               "adaptive", "adaptive_rrf", "adaptive_kg", "adaptive_medcpt"]
 # Frozen from validation only (eval/results/phase3_1-validation.md, SciFact train + NFCorpus dev) before any
 # Phase 3.1 test-set run; recorded in eval/results/phase3_1-frozen.json.
 BEST_RERANK = {"model": "cross-encoder/ms-marco-MiniLM-L-12-v2", "method": "interp", "alpha": 0.25, "depth": 50}
 CE_SYSTEMS = ("hybrid_rerank", "hybrid_rerank_best")
+# Phase 3.2 selection on validation (eval/results/phase3_2-ce-vs-combsum.json): MedCPT, replace, top 50,
+# on adaptive (CombSUM for text strategies). Opt-in in the app because of its latency.
+MEDCPT_RERANK = {"model": "ncbi/MedCPT-Cross-Encoder", "method": "replace", "depth": 50}
 SEED = 42
 
 
@@ -191,6 +194,8 @@ def main(argv=None):
     ap.add_argument("--depth", type=int, default=100, help="ranked list length scored (Recall@100, MAP@100)")
     ap.add_argument("--max-queries", type=int, default=None)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--medcpt-device", default="mps",
+                    help="device for the MedCPT reranker only (CPU/MPS score agreement: eval/results/phase3_2-validation.md)")
     ap.add_argument("--tag", default="")
     args = ap.parse_args(argv)
     random.seed(SEED)
@@ -207,12 +212,15 @@ def main(argv=None):
         queries = dict(list(queries.items())[:args.max_queries])
     print(f"{args.dataset}/{args.split}: {len(docs)} documents, {len(queries)} judged queries", flush=True)
 
-    need_dense = any(s in systems for s in ("dense", "hybrid", "hybrid_combsum", *CE_SYSTEMS, "adaptive", "adaptive_kg"))
+    need_dense = any(s in systems for s in ("dense", "hybrid", "hybrid_combsum", *CE_SYSTEMS, "adaptive", "adaptive_rrf", "adaptive_kg", "adaptive_medcpt"))
     encoder, enc_status = load_encoder(model=args.dense_model, device=args.device) if need_dense else (None, None)
     reranker, rr_status = load_reranker(model=args.cross_encoder, device=args.device) if "hybrid_rerank" in systems else (None, None)
     best_rr, best_status = (load_reranker(model=BEST_RERANK["model"], device=args.device)
                             if "hybrid_rerank_best" in systems else (None, None))
-    for label, st in (("dense", enc_status), ("cross-encoder", rr_status), ("best cross-encoder", best_status)):
+    med_rr, med_status = (load_reranker(model=MEDCPT_RERANK["model"], device=args.medcpt_device)
+                          if "adaptive_medcpt" in systems else (None, None))
+    for label, st in (("dense", enc_status), ("cross-encoder", rr_status), ("best cross-encoder", best_status),
+                      ("MedCPT cross-encoder", med_status)):
         if st is not None and not st.available:
             raise SystemExit(f"{label} model unavailable: {st.status}. Install backend/requirements-neural.txt.")
 
@@ -248,20 +256,29 @@ def main(argv=None):
         best_engine = RetrievalEngine(docs, encoder=encoder, encoder_status=enc_status, reranker=best_rr,
                                       reranker_status=best_status, embedding_cache=cache)
         best_engine._dense = engine._dense
+    if med_rr is not None:
+        med_engine = RetrievalEngine(docs, encoder=encoder, encoder_status=enc_status, reranker=med_rr,
+                                     reranker_status=med_status, embedding_cache=cache)
+        med_engine._dense = engine._dense
     runners = {}
     if "original_lexical" in systems:
         runners["original_lexical"] = (original_lexical_runner(docs), None)
     for name, mode in (("bm25f", "sparse"), ("dense", "dense"), ("hybrid", "hybrid"), ("hybrid_combsum", "hybrid"),
-                       ("hybrid_rerank", "hybrid_rerank"), ("adaptive", "adaptive")):
+                       ("hybrid_rerank", "hybrid_rerank"), ("adaptive", "adaptive"), ("adaptive_rrf", "adaptive")):
         if name in systems:
             runners[name] = (engine, mode)
     if best_engine is not None:
         runners["hybrid_rerank_best"] = (best_engine, "hybrid_rerank")
     overrides = {"hybrid_combsum": {"fusion": "combsum_minmax"},
+                 "adaptive_rrf": {"fusion": "rrf"},  # Phase 3.1 adaptive: RRF for every strategy
                  "hybrid_rerank_best": {"rerank_method": BEST_RERANK["method"], "rerank_alpha": BEST_RERANK["alpha"],
                                         "rerank_depth": BEST_RERANK["depth"]}}
     if kg_engine is not None:
         runners["adaptive_kg"] = (kg_engine, "adaptive")
+    if med_rr is not None:
+        runners["adaptive_medcpt"] = (med_engine, "adaptive")
+        overrides["adaptive_medcpt"] = {"rerank": True, "rerank_method": MEDCPT_RERANK["method"],
+                                        "rerank_depth": MEDCPT_RERANK["depth"]}
 
     per_system: dict[str, dict] = {}
     run_dir = DATA / "runs"
@@ -298,7 +315,7 @@ def main(argv=None):
 
     qids = list(queries)
     tests = {}
-    for base in ("bm25f", "hybrid", "hybrid_rerank", "adaptive"):
+    for base in ("bm25f", "hybrid", "hybrid_combsum", "hybrid_rerank", "adaptive"):
         if base not in per_system:
             continue
         b = [per_system[base]["per_query_ndcg@10"][q] for q in qids]
@@ -320,13 +337,16 @@ def main(argv=None):
                      "rrf_k": 60, "field_weights": DEFAULT_FIELD_WEIGHTS, "analyzer": ANALYZER_VERSION,
                      "vocabulary": VOCABULARY_VERSION, "understanding": UNDERSTANDING_VERSION,
                      "dense_index": "exact (NumPy matrix product); HNSW is optional and not used here",
-                     "adaptive_rerank_default": False, "best_rerank": BEST_RERANK,
+                     "adaptive_rerank_default": False, "best_rerank": BEST_RERANK, "medcpt_rerank": {**MEDCPT_RERANK, "device": args.medcpt_device},
                      "hybrid_combsum": "min-max CombSUM of BM25F and dense top-100, weights 1:1",
+                     "adaptive_fusion": "CombSUM (min-max) for text strategies, RRF for identifier_lookup/known_item/author "
+                                        "(Phase 3.2 default); adaptive_rrf forces RRF everywhere (the Phase 3.1 default)",
                      "temporal_filter": "disabled (benchmark queries carry no dates)",
                      "metric_conventions": "trec_eval: linear gain nDCG, unjudged = non-relevant, queries with ≥1 relevant doc"},
         "models": {"dense": enc_status.as_dict() if enc_status else None,
                    "cross_encoder": rr_status.as_dict() if rr_status else None,
-                   "best_cross_encoder": best_status.as_dict() if best_status else None},
+                   "best_cross_encoder": best_status.as_dict() if best_status else None,
+                   "medcpt_cross_encoder": med_status.as_dict() if med_status else None},
         "environment": versions(), "knowledge_graph": graph_info,
         "systems": per_system, "significance": {"test": "two-sided paired randomisation, 10,000 permutations, nDCG@10",
                                                 "comparisons": tests},

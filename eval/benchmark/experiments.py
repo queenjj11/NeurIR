@@ -48,6 +48,17 @@ CE_VARIANTS = {
     "minilm12-512": ("cross-encoder/ms-marco-MiniLM-L-12-v2", 512, "title_abstract"),
     "medcpt-512": ("ncbi/MedCPT-Cross-Encoder", 512, "title_abstract"),
 }
+# Pinned revisions where the hub's default branch is not what we validated. MedCPT: the model card's
+# commit with pytorch_model.bin (public-domain licence, NCBI/NLM); loading it this way avoids fetching a
+# separately converted safetensors file, which is where the Phase 3.1 download stalled.
+CE_REVISIONS = {"ncbi/MedCPT-Cross-Encoder": "71caf65d4927987813984f54c284405a13fcca49"}
+
+
+def load_ce(model_id, device, max_len):
+    from sentence_transformers import CrossEncoder
+    rev = CE_REVISIONS.get(model_id)
+    kw = {"revision": rev, "model_kwargs": {"use_safetensors": False}} if rev else {}
+    return CrossEncoder(model_id, device=device, max_length=max_len, **kw), rev
 
 
 # ---------------------------------------------------------------------------------------------
@@ -194,7 +205,7 @@ def cmd_ce(args):
     from app.adaptive.dense import _hf_revision
     torch.manual_seed(SEED)
     model_id, max_len, fmt = CE_VARIANTS[args.variant]
-    model = CrossEncoder(model_id, device=args.device, max_length=max_len)
+    model, rev = load_ce(model_id, args.device, max_len)
     for ds, split in VALIDATION:
         path = _ce_path(ds, split, args.variant)
         if path.exists() and not args.force:
@@ -211,10 +222,75 @@ def cmd_ce(args):
             out = model.predict([(text, x) for x in texts], batch_size=32, show_progress_bar=False)
             scores[qid] = {d: round(float(s), 5) for d, s in zip(head, out)}
             n_pairs += len(head)
-        path.write_text(json.dumps({"model": model_id, "revision": _hf_revision(model_id), "max_length": max_len,
+            if len(scores) % 50 == 0:
+                print(f"  {ds}/{split}: {len(scores)}/{len(queries)} queries, {n_pairs / (time.perf_counter() - t):.0f} pairs/s", flush=True)
+        path.write_text(json.dumps({"model": model_id, "revision": rev or _hf_revision(model_id), "max_length": max_len,
                                     "format": fmt, "device": args.device, "pairs": n_pairs, "pool": args.pool,
                                     "seconds": round(time.perf_counter() - t, 1), "scores": scores}))
         print(f"{args.variant} {ds}/{split}: {n_pairs} pairs in {time.perf_counter() - t:.0f}s", flush=True)
+
+
+def cmd_ce_extend(args):
+    """Score the (query, document) pairs that a min-max CombSUM head of depth --pool needs but the cache
+    (built on the RRF control's head) lacks, so CombSUM + cross-encoder runs under identical conditions.
+    Added pairs are counted in the cache file under "extended_pairs"."""
+    import torch
+    torch.manual_seed(SEED)
+    model_id, max_len, fmt = CE_VARIANTS[args.variant]
+    model, _ = load_ce(model_id, args.device, max_len)
+    for ds, split in VALIDATION:
+        path = _ce_path(ds, split, args.variant)
+        cache = json.loads(path.read_text())
+        docs, queries, qrels = load_beir(ds, split)
+        by_id = {d.id: d for d in docs}
+        sp_lists = load_signals(ds, split)
+        added, t = 0, time.perf_counter()
+        for qid in qrels:
+            lists = {"sparse": sp_lists["sparse"][qid], "dense": sp_lists["dense"][qid]}
+            head = [d for d, _ in norm_fusion(lists, {"sparse": 1, "dense": 1}, method="minmax", depth=100)[:args.pool]]
+            have = cache["scores"].setdefault(qid, {})
+            missing = [d for d in head if d not in have]
+            if missing:
+                texts = [(by_id[d].title if fmt == "title" else by_id[d].dense_text()) for d in missing]
+                out = model.predict([(queries[qid], x) for x in texts], batch_size=32, show_progress_bar=False)
+                have.update({d: round(float(s), 5) for d, s in zip(missing, out)})
+                added += len(missing)
+        cache["extended_pairs"] = cache.get("extended_pairs", 0) + added
+        path.write_text(json.dumps(cache))
+        print(f"{args.variant} {ds}/{split}: added {added} pairs for the CombSUM head in {time.perf_counter() - t:.0f}s", flush=True)
+
+
+def cmd_cost(args):
+    """CPU cost of one cross-encoder: load time, peak resident memory, and per-query latency for reranking
+    50 candidates (the default depth), over the first 60 SciFact-train queries (10 warm-up excluded).
+    Run once per variant in a fresh process so peak memory is attributable."""
+    import resource
+    import torch
+    torch.set_num_threads(int(os.getenv("NEURIR_TORCH_THREADS", "4")))
+    model_id, max_len, fmt = CE_VARIANTS[args.variant]
+    rss0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    t = time.perf_counter()
+    model, rev = load_ce(model_id, "cpu", max_len)
+    load_s = time.perf_counter() - t
+    docs, queries, _ = load_beir("scifact", "train")
+    by_id = {d.id: d for d in docs}
+    sig = load_signals("scifact", "train")
+    lat = []
+    for n, (qid, text) in enumerate(list(queries.items())[:60]):
+        texts = [by_id[d].dense_text() for d, _ in control_order(sig, qid)[:50]]
+        t = time.perf_counter()
+        model.predict([(text, x) for x in texts], batch_size=32, show_progress_bar=False)
+        if n >= 10:
+            lat.append((time.perf_counter() - t) * 1000)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # bytes on macOS
+    lat.sort()
+    out = {"variant": args.variant, "model": model_id, "revision": rev, "device": "cpu",
+           "threads": torch.get_num_threads(), "load_s": round(load_s, 2), "peak_rss_mb": round(peak / 2**20, 1),
+           "rss_before_load_mb": round(rss0 / 2**20, 1), "queries_timed": len(lat), "candidates": 50,
+           "rerank_ms_p50": round(lat[len(lat) // 2], 1), "rerank_ms_p95": round(lat[int(0.95 * (len(lat) - 1))], 1)}
+    path = CACHE / f"cost-{args.variant}.json"
+    path.write_text(json.dumps(out))
+    print(json.dumps(out), flush=True)
 
 
 def cmd_agreement(args):
@@ -228,8 +304,8 @@ def cmd_agreement(args):
     for qid in list(queries)[:20]:
         for d, _ in control_order(sig, qid)[:10]:
             pairs.append((queries[qid], by_id[d].title if fmt == "title" else by_id[d].dense_text()))
-    a = CrossEncoder(model_id, device="cpu", max_length=max_len).predict(pairs, batch_size=32, show_progress_bar=False)
-    b = CrossEncoder(model_id, device=args.device, max_length=max_len).predict(pairs, batch_size=32, show_progress_bar=False)
+    a = load_ce(model_id, "cpu", max_len)[0].predict(pairs, batch_size=32, show_progress_bar=False)
+    b = load_ce(model_id, args.device, max_len)[0].predict(pairs, batch_size=32, show_progress_bar=False)
     diffs = [abs(float(x) - float(y)) for x, y in zip(a, b)]
     same_order = sum(1 for i in range(0, len(pairs), 10)
                      if sorted(range(10), key=lambda j: -a[i + j]) == sorted(range(10), key=lambda j: -b[i + j]))
@@ -323,6 +399,17 @@ def cmd_report(args):
         ws1.append((f"rank-rrf {v} @50", {**ctrl, "ce": v, "ce_depth": 50, "ce_method": "rrf"}))
     sections["ws1_cross_encoder"] = compare(ws1, splits)
 
+    # Phase 3.2: cross-encoder on top of min-max CombSUM (needs `ce-extend` for that variant) ----------
+    ws1b = [("control", ctrl), ("minmax CombSUM", {**ctrl, "fusion": "minmax"})]
+    for v in have:
+        if all(sp.ce[v].get("extended_pairs") is not None for sp in splits):
+            ws1b.append((f"CombSUM + replace {v} @50", {**ctrl, "fusion": "minmax", "ce": v, "ce_depth": 50}))
+            for a in (0.25, 0.5, 0.75):
+                ws1b.append((f"CombSUM + interp {v} a={a} @50", {**ctrl, "fusion": "minmax", "ce": v, "ce_depth": 50,
+                                                               "ce_method": "interp", "alpha": a}))
+            ws1b.append((f"CombSUM + rank-rrf {v} @50", {**ctrl, "fusion": "minmax", "ce": v, "ce_depth": 50, "ce_method": "rrf"}))
+    sections["ws1b_combsum_cross_encoder"] = compare(ws1b, splits)
+
     # Per-intent effect of the Phase 3 reranker (to judge gating) --------------------------
     per_intent = {}
     if "minilm6-512" in have:
@@ -369,20 +456,26 @@ def cmd_report(args):
            "queries": {sp.ds: len(sp.qrels) for sp in splits}, "seed": SEED, "significance": "paired randomisation, 2000 permutations",
            "ce_variants": {v: {k: sp.ce[v].get(k, CE_POOL if k == "pool" else None) for k in ("model", "revision", "max_length", "format", "device", "pairs", "seconds", "pool")}
                            for v in have for sp in splits[:1]},
-           "dense_model": splits[0].sig["dense_model"], "environment": versions(), "sections": sections}
+           "dense_model": splits[0].sig["dense_model"], "environment": versions(), "sections": sections,
+           "ce_cost": {f.stem[5:]: json.loads(f.read_text()) for f in sorted(CACHE.glob("cost-*.json"))},
+           "ce_agreement": {f.stem[10:]: json.loads(f.read_text()) for f in sorted(CACHE.glob("agreement-*.json"))}}
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / "phase3_1-validation.json").write_text(json.dumps(out, indent=1))
+    (RESULTS / f"{args.out}.json").write_text(json.dumps(out, indent=1))
     print(render_md(out))
-    (RESULTS / "phase3_1-validation.md").write_text(render_md(out))
+    (RESULTS / f"{args.out}.md").write_text(render_md(out))
 
 
 def render_md(out) -> str:
     ds = [s.split("/")[0] for s in out["splits"]]
-    L = [f"# Phase 3.1 validation experiments ({', '.join(out['splits'])})", "",
+    L = [f"# Validation experiments ({', '.join(out['splits'])})", "",
          f"Validation splits only; test splits were not read. Queries: {out['queries']}. "
          f"Control = hybrid BM25F + bge-small, RRF k=60, weights 1:1, pool 100. p = paired randomisation test vs control "
          f"(2,000 permutations, seed {out['seed']}). Generated {out['created']} by `eval/benchmark/experiments.py`.", ""]
-    for key, title in (("ws1_cross_encoder", "Cross-encoder configurations"), ("ws3_fusion", "Fusion, pool and normalisation")):
+    for key, title in (("ws1_cross_encoder", "Cross-encoder configurations"),
+                       ("ws1b_combsum_cross_encoder", "Cross-encoder on min-max CombSUM (Phase 3.2)"),
+                       ("ws3_fusion", "Fusion, pool and normalisation")):
+        if key not in out["sections"]:
+            continue
         L += [f"## {title}", "", "| Config | " + " | ".join(f"{d} nDCG@10 (Δ, p)" for d in ds) + " | mean nDCG@10 |",
               "|---|" + "---|" * len(ds) + "---|"]
         for r in out["sections"][key]:
@@ -401,6 +494,16 @@ def render_md(out) -> str:
         L.append(f"| {r['config']} | " + " | ".join(f"{r[d]['bm25f_ndcg@10']:.4f} / {r[d]['hybrid_ndcg@10']:.4f}" for d in ds)
                  + f" | {r['mean_hybrid_ndcg@10']:.4f} |")
     L += ["", "## Cross-encoder variants", "", "```json", json.dumps(out["ce_variants"], indent=1), "```", ""]
+    if out.get("ce_cost"):
+        L += ["## Cross-encoder cost (CPU)", "", "| Variant | Model | Load s | Peak RSS MB | Rerank 50 p50 ms | p95 ms |", "|---|---|---|---|---|---|"]
+        for v, c in out["ce_cost"].items():
+            L.append(f"| {v} | {c['model']} | {c['load_s']} | {c['peak_rss_mb']} | {c['rerank_ms_p50']} | {c['rerank_ms_p95']} |")
+        L.append("")
+    if out.get("ce_agreement"):
+        L += ["## CPU vs accelerator score agreement", "", "| Variant | Pairs | Max abs diff | Identical top-10 order |", "|---|---|---|---|"]
+        for v, c in out["ce_agreement"].items():
+            L.append(f"| {v} | {c['pairs']} | {c['max_abs_diff']:.2e} | {c['queries_identical_top10_order']} |")
+        L.append("")
     return "\n".join(L)
 
 
@@ -412,9 +515,13 @@ def main(argv=None):
     c.add_argument("--device", default="cpu"); c.add_argument("--force", action="store_true")
     c.add_argument("--pool", type=int, default=CE_POOL, help="control top-N to score (depth experiments need 100)")
     g = sub.add_parser("agreement"); g.add_argument("--variant", default="minilm6-512"); g.add_argument("--device", default="mps")
-    sub.add_parser("report")
+    x = sub.add_parser("ce-extend"); x.add_argument("--variant", required=True, choices=list(CE_VARIANTS))
+    x.add_argument("--device", default="mps"); x.add_argument("--pool", type=int, default=50)
+    k = sub.add_parser("cost"); k.add_argument("--variant", required=True, choices=list(CE_VARIANTS))
+    r = sub.add_parser("report")
+    r.add_argument("--out", default="phase3_1-validation", help="result file stem (Phase 3.2: phase3_2-validation)")
     args = ap.parse_args(argv)
-    {"signals": cmd_signals, "ce": cmd_ce, "agreement": cmd_agreement, "report": cmd_report}[args.cmd](args)
+    {"signals": cmd_signals, "ce": cmd_ce, "agreement": cmd_agreement, "cost": cmd_cost, "report": cmd_report, "ce-extend": cmd_ce_extend}[args.cmd](args)
 
 
 if __name__ == "__main__":
