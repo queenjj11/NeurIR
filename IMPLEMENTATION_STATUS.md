@@ -2,13 +2,13 @@
 
 **Current Date:** 2026-12-17
 **Overall progress:**
-- Phases 1 (foundation), 2 (scientific knowledge graph), 3 (adaptive multi-stage retrieval) and 3.1 (retrieval optimisation and evaluation hardening) are implemented, tested and benchmarked.
+- Phases 1 (foundation), 2 (scientific knowledge graph), 3 (adaptive multi-stage retrieval), 3.1 (retrieval optimisation and evaluation hardening) and 3.2 (final retrieval validation) are implemented, tested and benchmarked.
 - Of the five NeurIR 2.0 features, the knowledge graph and adaptive retrieval exist. Research intelligence, evolution and self-evaluation do not. A BEIR benchmark harness exists; Phase 6 will extend it.
 
 **Branch:** `feature/neurir-2.0-research-intelligence`
 **Repository:** `~/Desktop/NeurIR/neurir/`
 **Schema version:** `0.8.0`
-**Tests:** 227 passed + 6 optional skipped (base env); 233/233 with real models and hnswlib (`.venv`, `NEURIR_RUN_NEURAL_TESTS=1`); 10/10 frontend unit; production build passes (run 2026-12-17)
+**Tests:** 229 passed + 7 optional skipped (base env); 236/236 with real models including MedCPT (`.venv`, `NEURIR_RUN_NEURAL_TESTS=1`); 12/12 frontend unit; production build passes (run 2026-12-17)
 
 ---
 
@@ -93,6 +93,25 @@ All choices were made on validation splits (SciFact train, NFCorpus dev) and fro
 | Adaptive p50 latency | 1.39 s → 53 ms | 1.33 s → 37 ms |
 
 Full report: `PHASE_3_1_COMPLETION.md`.
+
+## COMPLETED: Phase 3.2 — Final Retrieval Validation ✅
+
+Selected on validation splits only, frozen in `eval/results/phase3_2-frozen.json` (commit `5aaf0bb`), then one test run per dataset.
+
+- **Adaptive fusion:** min-max CombSUM for text strategies; RRF kept for identifier, known-item and author lookups and for the fixed hybrid baseline.
+- **MedCPT** (`ncbi/MedCPT-Cross-Encoder`, pinned revision, public domain) is evaluated and available as an opt-in reranker. Reranking stays **off by default** because it costs about 3.6 s per query on MPS.
+- **Independent routing suite** (458 cases, never used for tuning): intent 0.557 and routing 0.490, against 0.821 and 0.809 on the in-sample development suite.
+- **Knowledge-graph evaluation:** exploration and ranking are measured separately. The graph has no measurable ranking effect, and dense kNN finds co-relevant papers better than graph relations.
+- **UI and API fixes** from browser verification.
+
+| nDCG@10 (test) | SciFact | NFCorpus |
+|---|---|---|
+| Hybrid (RRF) | 0.724 | 0.363 |
+| Hybrid CombSUM | 0.744 | 0.365 |
+| Adaptive (3.1 → 3.2) | 0.731 → **0.748** (vs hybrid p=0.0009) | 0.354 → 0.360 (vs hybrid p=0.48) |
+| Adaptive + MedCPT (opt-in) | **0.795** (vs adaptive p=0.0002) | 0.364 (vs adaptive p=0.51) |
+
+Full report: `PHASE_3_2_COMPLETION.md`.
 
 ## REMAINING: Phases 4–8 (not started)
 
@@ -212,12 +231,18 @@ cd backend && NEURIR_RUN_NEURAL_TESTS=1 ../.venv/bin/python -m pytest tests -q
 | Citations | On demand per paper; arXiv has no citation API; Crossref only lists open deposits |
 | Scale | `LIKE` search; traversal not benchmarked beyond ~180 papers |
 | Frontend tests | Pure model unit tests only; manual browser verification |
-| Reranking | Off by default since Phase 3.1. A domain-matched (biomedical) reranker is not yet evaluated: the MedCPT download stalled |
-| Adaptive routing | +0.007 over hybrid on SciFact (n.s.), −0.008 on NFCorpus (p=0.002). Routing-suite gains are in-sample |
+| Reranking | Off by default (latency). MedCPT is opt-in: +0.046 on SciFact test (p=0.0002), no significant gain on NFCorpus; about 3.6 s per query on MPS and much more on CPU |
+| Adaptive routing | Phase 3.2: +0.024 over hybrid on SciFact (p=0.0009, from CombSUM fusion), −0.003 on NFCorpus (n.s.). The routing machinery itself is neutral in ablations. Understanding generalises poorly to unseen phrasings (independent intent accuracy 0.557) |
 | Dense search | Exact by default. Optional HNSW; its recall is untested on a large real corpus |
 | Query understanding | Rule-based, English-only; coverage limited to the curated vocabulary |
 
 ## VERIFICATION STATUS (2026-12-17)
+
+- ✅ Phase 3.2:
+  - Validation experiments, a frozen config committed before the test runs, and one test run per dataset.
+  - 229 + 7 skipped (base) and 236/236 (real models, including MedCPT).
+  - 12/12 frontend tests and the build pass.
+  - The run-summary bar, empty, failed and no-result states, classic/adaptive switching and the 375 px layout were checked in a browser against the real backend.
 
 - ✅ Phase 3.1:
   - Validation experiments, frozen config, one test run per dataset (Phase 3 numbers reproduced exactly).

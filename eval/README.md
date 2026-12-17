@@ -87,3 +87,32 @@ Its labels are routing and known-item targets, **not relevance judgments**, and 
 | Adaptive + KG | 0.694 | 0.674 (frozen); 0.732 post-hoc, after the validated graph fix | — | — |
 
 See `PHASE_3_1_COMPLETION.md` for significance tests, latency and limitations.
+
+## 8. Phase 3.2: final retrieval validation
+
+Same protocol: select on SciFact **train** and NFCorpus **dev**, freeze in `results/phase3_2-frozen.json`, then run each
+test split once (`--tag phase3_2`). Phase 3 and 3.1 result files are kept unchanged.
+
+| Script | Produces |
+|---|---|
+| `benchmark/experiments.py ce --variant medcpt-512`, `ce-extend`, `agreement`, `cost`, `report --out phase3_2-validation` | `results/phase3_2-validation.md`: MedCPT vs MiniLM on identical candidate pools, on RRF and on CombSUM; CPU cost; CPU/MPS agreement |
+| `benchmark/adaptive_validation.py [--only … --tag final]` | `results/phase3_2-adaptive-validation[-final].md`: CombSUM inside adaptive, ablations, per-intent and per-strategy breakdown |
+| `benchmark/nfcorpus_recall.py` | `results/phase3_2-nfcorpus-recall.md`: where adaptive loses candidate recall on NFCorpus |
+| `benchmark/graph_eval.py` | `results/phase3_2-graph-eval.md`: graph exploration (BEIR co-relevance) separately from ranking |
+| `routing/build_independent.py`, `routing/evaluate.py --suite independent` | `results/routing-independent-final.md`: the independent routing suite (never used for tuning) |
+| `benchmark/run_benchmark.py --split test --tag phase3_2` | `results/<ds>-test-phase3_2.md`, including `adaptive_rrf` (Phase 3.1 adaptive) and `adaptive_medcpt` |
+
+`--medcpt-device` (default `mps`) applies to MedCPT only. Dense retrieval stays on CPU, as in Phase 3.1.
+
+### Old vs new (test, nDCG@10)
+
+| System | SciFact 3.1 | SciFact 3.2 | NFCorpus 3.1 | NFCorpus 3.2 |
+|---|---|---|---|---|
+| Hybrid (RRF) | 0.724 | 0.724 | 0.363 | 0.363 |
+| Hybrid CombSUM | 0.744 | 0.744 | 0.365 | 0.365 |
+| Adaptive | 0.731 | **0.748** | 0.354 | 0.360 |
+| Adaptive + MedCPT replace @50 (opt-in) | — | **0.795** | — | 0.364 |
+
+The SciFact gains are significant (adaptive vs hybrid p=0.0009; MedCPT vs adaptive p=0.0002). On NFCorpus no Phase 3.2
+system differs significantly from hybrid. The development routing suite is in-sample; report the independent suite
+for generalisation. See `PHASE_3_2_COMPLETION.md`.
