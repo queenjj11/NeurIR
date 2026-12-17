@@ -42,7 +42,7 @@ describe('run summary', () => {
     const s = runSummary({ strategy: { name: 'known_item' } as any, elapsed_ms: 40,
       stages: [st('cross_encoder_rerank', false, 0, 'disabled by strategy'), st('graph_signals', true, 0)],
       fallbacks: ['dense_unavailable:disabled_by_configuration', 'source_unavailable:Europe PMC: timeout'] });
-    expect(s.reranked).toEqual({ applied: false, detail: 'off by default: it did not improve tested results' });
+    expect(s.reranked).toEqual({ applied: false, detail: 'off by default: it adds seconds per query' });
     expect(s.graph).toEqual({ used: false, detail: 'consulted, no linked papers' });
     expect(s.degraded).toEqual(['semantic model unavailable, lexical only', 'literature source unavailable (Europe PMC: timeout)']);
     expect(runSummary({ strategy: { name: 'x' } as any, elapsed_ms: 1, fallbacks: [],

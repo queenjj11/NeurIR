@@ -72,8 +72,8 @@ export function runSummary(data: Pick<AdaptiveResponse, 'strategy' | 'stages' | 
   const ce = stage('cross_encoder_rerank');
   const g = stage('graph_signals');
   const rerankDetail = ce?.executed ? `top ${ce.candidates} reordered by the cross-encoder`
-    : ce?.reason ? (ce.reason === 'disabled by strategy' ? 'off by default: it did not improve tested results' : describeFallback(`rerank_unavailable:${ce.reason}`))
-    : 'off by default: it did not improve tested results';
+    : ce?.reason ? (ce.reason === 'disabled by strategy' ? 'off by default: it adds seconds per query' : describeFallback(`rerank_unavailable:${ce.reason}`))
+    : 'off by default: it adds seconds per query';
   const graphDetail = g?.executed ? (g.candidates > 0 ? `${g.candidates} papers with graph evidence` : 'consulted, no linked papers')
     : g?.reason ? g.reason : 'not used for this kind of query';
   return {

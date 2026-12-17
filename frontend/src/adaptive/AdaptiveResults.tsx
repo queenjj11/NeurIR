@@ -138,6 +138,6 @@ export default function AdaptiveResults({ data, isSaved, onToggleSave }: Props) 
     {data.results.length === 0 && <div className="empty-state">No papers matched. Try removing a year filter or broadening the query.</div>}
     <div className="paper-list">{data.results.map(({ paper, retrieval }) =>
       <ResultCard key={paper.id} paper={paper} r={retrieval} saved={isSaved(paper.id)} onToggle={() => onToggleSave(paper, retrieval)} />)}</div>
-    <div className="results-foot">Ranks come from weighted reciprocal rank fusion of lexical, semantic and knowledge-graph lists; a cross-encoder reorders the top results only where the strategy uses one. Scores are ranking signals, not probabilities.</div>
+    <div className="results-foot">Ranks combine lexical, semantic and knowledge-graph lists: normalised score fusion (CombSUM) for topical queries, reciprocal rank fusion for identifier, title and author lookups. A cross-encoder reorders the top results only when reranking is requested. Scores are ranking signals, not probabilities.</div>
   </section>;
 }
